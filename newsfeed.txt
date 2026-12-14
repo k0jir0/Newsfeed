@@ -1,0 +1,699 @@
+NEWSFEED: A WORLD MAP OF ENGLISH-LANGUAGE REPORTING
+Technical paper and operating guide | 13 December 2026 (Eastern time)
+Automatic headline translation revision | 14 December 2026 (UTC)
+
+Original brief
+--------------
+Compile a list of every top English-language news websites in the world, starting with associated press.
+Compile a news-aggregator website that displays all news articles from all sites for all events globally.
+Link the events to a global map drawn on the website and assign news events to their specific locations.
+Perform any research necessary, citing research papers within this document, expanding upon this document into a full paper if necessary.
+
+Abstract
+--------
+Newsfeed is a personal, non-commercial reader for 100 English-language news
+sites. The Associated Press appears first. The directory includes all 50
+brands in a dated global visits ranking and 50 additional outlets. The reader
+links to articles rather than reproducing them. Its map answers "Which reports
+mention this place?" more reliably than "What exactly happened here?"
+Readers can choose from 12 languages, including English and Simplified
+Chinese. Selecting a non-English option starts translation of the whole
+current feed, not just the first page. The original reports remain
+the evidence used to locate and group events.
+
+In the measured refresh, 99 sources returned 5,502 linked reports. Of these,
+1,525 had a location candidate; 3,977 remained available without a pin. The
+leading limitation was not drawing the map, but deciding which place a report
+was about. An empty area means no current matches, not no events. Neither
+these numbers nor a successful connection establish exhaustive coverage.
+
+1. Run and use the reader
+-------------------------
+Use Node.js 22.12 or later and npm. In PowerShell, from this Newsfeed folder:
+
+    npm.cmd ci --ignore-scripts
+    npm.cmd run setup-translation
+    npm.cmd test
+    npm.cmd start
+
+The second command is a one-time setup for all-language translation. The
+model is not included in the repository. For a new Windows installation use
+64-bit Python with venv and pip on PATH (tested with Python 3.15.2). The
+command creates a project-local .venv, installs the two pinned inference
+packages and their dependencies, and downloads about 633 MB of model data
+into .cache\nllb. These directories are not part of the source tree in Git.
+Restart the reader after setup. Without this step, the reader and all
+interface languages still work, but automatic headline coverage depends
+on the browser. See section 11 for model terms and resource requirements.
+
+Open http://127.0.0.1:48490/ in a browser. Installation is only necessary
+on first setup or after dependency changes. If already running, open that
+address without starting a second server. Stop a foreground run with Ctrl+C.
+Set $env:PORT before starting to use another port. Opening index.html as a
+file will not start the feed reader. Fetching new reports needs the internet.
+
+For a personal Render deployment, use the repository's render.yaml
+Blueprint [36]. It creates a free Node web service, runs the tests and
+generates NEWSFEED_PASSWORD. Use the service's HTTPS URL, username newsfeed
+and the generated value in the service's Environment settings. Do not
+share the password or publish the resulting feed. The free service can
+take about a minute to wake after 15 minutes of inactivity [37]. The
+browser's language choice and location corrections are specific to the
+site address; a hosted copy does not import them from localhost.
+
+  Language    Choose a language by its own name in the header. English is
+              the default. The browser remembers the choice on this device
+              when local storage is available. To return, choose English.
+              If a saved language is no longer offered, the reader opens
+              in English. Choose any of the 12 options to save a new choice.
+              No extra translation click is needed with the installed
+              model. "On this page" tracks the displayed headlines; "Full
+              feed" includes the background work. If translation times out,
+              choose Retry above the reports. Expand Original under any
+              translated headline to compare the source text.
+  World map   Select an orange marker to filter reports and zoom. A number
+              counts reports in the marker, not incidents. A dot is one.
+              Zoom further to separate nearby places. Choose a place below
+              the map to isolate it. Reset view clears the geographic filter.
+  Headlines   Read the list without the map. Use / to search, filter by
+              source and time, and show more results in batches of 30. A
+              headline opens the linked article in a new tab. Some sites
+              require a subscription. Similar headlines are suggestions.
+  Locations   Choose a report's place to return to the map. The pencil shows
+              the basis of a match. For an unplaced report, use Set location.
+              Search for a city or country, or enter latitude, longitude in
+              decimal degrees. Select a result, mark unplaced, or restore
+              the automatic match. Changes are keyed by article URL in this
+              browser's local storage; they are not sent to a map provider.
+  Sources     The AP-first directory shows which feeds returned reports,
+              their routes and any errors. Select a source name to read
+              its reports. Website and feed links open independently.
+
+2. What counts as a top site?
+-----------------------------
+The benchmark is Press Gazette's 8 December 2026 analysis of November global
+visits, using Similarweb estimates [1]. Its versioned table [2] makes the
+selection reproducible even when the monthly article changes. Visits are
+not unique people, public trust, reporting quality or factual accuracy.
+The ranking includes aggregators and entertainment and financial sites.
+It combines the BBC domains as one brand. Directory order is not a rank:
+AP was moved from position 17 to the front at the reader's request.
+
+The benchmark alone concentrates coverage in a small number of markets.
+The Reuters Institute's market-by-market research illustrates why an audience
+in one country is not a proxy for the rest of the world [3]. The additional
+50 are an editorial selection, not the next 50 by traffic. They include
+English-language reporting from Africa, Asia, Europe, the Middle East, North
+and South America, the Caribbean and Oceania, including Pacific islands.
+English editions and regional reporting still leave substantial language,
+access and local-news gaps. Some feeds mix languages and subject areas.
+
+3. Directory
+------------
+The first entry is Associated Press (AP News). Each domain below corresponds
+to a named entry in sources.mjs. That registry supplies the exact feed links
+and is the single source for the website and ingestion process.
+
+  Global benchmark, AP first
+   1. apnews.com                   2. bbc.com
+   3. nytimes.com                  4. cnn.com
+   5. msn.com                      6. theguardian.com
+   7. news.google.com              8. indiatimes.com
+   9. finance.yahoo.com           10. foxnews.com
+  11. dailymail.com               12. substack.com
+  13. people.com                  14. nbcnews.com
+  15. news.yahoo.com              16. ndtv.com
+  17. cnbc.com                    18. nypost.com
+  19. wsj.com                     20. cbsnews.com
+  21. oneindia.com                22. usatoday.com
+  23. reuters.com                 24. washingtonpost.com
+  25. sacnilk.com                 26. abc.net.au
+  27. aljazeera.com               28. forbes.com
+  29. cbc.ca                      30. npr.org
+  31. independent.co.uk           32. telegraph.co.uk
+  33. indianexpress.com           34. news.com.au
+  35. news18.com                  36. indiatoday.in
+  37. thehindu.com                38. abcnews.com
+  39. businessinsider.com         40. drudgereport.com
+  41. rediff.com                  42. hindustantimes.com
+  43. thehill.com                 44. buzzfeed.com
+  45. bloomberg.com               46. variety.com
+  47. newsweek.com                48. thesun.co.uk
+  49. politico.com                50. news.sky.com
+
+  Additional international coverage
+  51. ft.com                      52. euronews.com
+  53. dw.com                      54. france24.com
+  55. rfi.fr                      56. lemonde.fr
+  57. english.elpais.com          58. irishtimes.com
+  59. kyivindependent.com         60. themoscowtimes.com
+  61. swissinfo.ch                62. news.un.org
+  63. english.alarabiya.net       64. arabnews.com
+  65. middleeasteye.net           66. timesofisrael.com
+  67. aa.com.tr                   68. dailysabah.com
+  69. japantimes.co.jp            70. scmp.com
+  71. channelnewsasia.com         72. straitstimes.com
+  73. bangkokpost.com             74. philstar.com
+  75. taipeitimes.com             76. en.yna.co.kr
+  77. dawn.com                    78. thedailystar.net
+  79. kathmandupost.com           80. thejakartapost.com
+  81. rnz.co.nz                   82. nzherald.co.nz
+  83. smh.com.au                  84. fijitimes.com.fj
+  85. africanews.com              86. allafrica.com
+  87. dailymaverick.co.za         88. mg.co.za
+  89. premiumtimesng.com          90. guardian.ng
+  91. the-star.co.ke              92. addisstandard.com
+  93. globalnews.ca               94. ctvnews.ca
+  95. pbs.org                     96. mexiconewsdaily.com
+  97. buenosairesherald.com       98. agenciabrasil.ebc.com.br
+  99. en.mercopress.com          100. jamaicaobserver.com
+
+4. Collection, rights and freshness
+------------------------------------
+By default the server listens on loopback only. On Render it binds to
+the platform port on all interfaces [38] and requires sign-in for the
+reader, assets and API. It refuses to start without a strong configured
+password. The unauthenticated /healthz probe reports status and the Git
+revision only; it neither reads nor returns headlines.
+
+The reader uses 74 configured feed URLs outside
+Google News, including an independent Drudge link feed [4]. Google News
+supplies 25 site-filtered searches and its general English-language feed.
+The searches request a seven-day window, not an archive. They check the
+returned source domain before attributing an item to the requested site.
+The general feed credits the original publisher when provided. AP results
+come from the personal reader feed [5], not a licensed AP wire connection.
+AP documents a separate API for subscribers [6].
+
+The copyright notice in Google's feed restricts it to personal, non-commercial
+feed readers [5]. Do not publish this installation as a public news service.
+Before redistribution, replace restricted feeds with authorized alternatives
+and check each publisher's terms. Following an article sends the reader to
+the external site or feed redirect. The app does not download article pages,
+remove paywalls, mirror photos or offer a full-text archive.
+
+The parser accepts RSS, RDF-style RSS and Atom entries [7,8]. It keeps the
+headline, web URL, source, available time, location and similarity group.
+It removes common tracking parameters and collapses repeated URLs within
+one feed. Reports sort newest first. Undated items are available under All
+available but not in bounded time windows. The list retains all usable links
+in the current feed snapshots; each provider determines which items it sends.
+
+While the reader is open, checks recur thirty minutes after a completed pass.
+Concurrent tabs share one in-memory refresh. Up to six direct feeds run at
+once. Google News requests run sequentially with a pause. Each request has
+a 12-second timeout and a 5 MiB response limit. An error in one source does
+not remove all the others. A failed refresh can retain that source's previous
+results, marked Cached, for up to one day since success. A successful refresh
+replaces the snapshot. Restarting the server discards its feed cache.
+
+5. From a report to a possible event
+------------------------------------
+Several outlets can report one event, and a single article can refer to
+several events. Ribeiro, Ferret and Tannier identify event instances in news
+content before clustering [9]. This reader has much less evidence. It groups
+similar headlines for comparison, without treating a match as proof.
+
+The newest report anchors a group. Within 24 hours, other titles must share
+at least four terms and have Jaccard similarity of at least 0.60 (intersection
+size divided by union size after short words and common terms are removed).
+Conflicting named locations prevent a match. Each candidate is compared to
+an anchor, not to a growing chain of partial matches. All links remain in
+the list. Group membership is not independent corroboration; syndicated copy
+can create many links from a single account. The thresholds are design
+choices, not accuracy estimates from [9].
+
+6. How locations work
+---------------------
+Halterman distinguishes resolving a place name from determining where an
+event took place [10]. For example, a government in one country can comment
+on an election in another. Assigning every story to its publisher's office
+would create a convincing but incorrect map. Newsfeed instead uses:
+
+  1. A reader's explicit placement or decision to leave a report unplaced.
+  2. Valid GeoRSS point or paired geographic coordinates from the feed [11].
+  3. A headline place match. Names with cues such as "in" and "near" take
+     precedence. A named country can disambiguate a city. "London, UK"
+     is distinguishable from London in Canada; "in London" alone is not.
+  4. If there is no headline match, a spatial cue in the first 300 characters
+     of a non-Google feed summary can supply a candidate. The summary itself
+     is not returned to the browser.
+  5. Otherwise, Unplaced. Equally strong competing locations are not resolved
+     by simply choosing the first. A reader can add a location later.
+
+The local dictionary uses GeoNames-derived cities of at least 100,000 people
+and national capitals in the installed data [12], country reference points
+[13], spellings and selected geographic regions. The cutoff reduces collisions
+but excludes smaller places. Exact decimal points can be entered manually.
+The city, country and region labels are approximate, not addresses. A group
+of reports at one national reference point need not share an event site.
+The location editor identifies the evidence used for the automatic pin.
+
+Leaflet draws local Natural Earth boundaries [14] on an equirectangular
+map. D3 splits polygons at the date line before planar drawing [15].
+Nearby markers are grouped within 35 screen pixels of an anchor; zooming
+changes the groups, not the saved locations. A group count refers to all
+its reports, not the number in its anchor city. The map shows geographic
+context for the source, search and date filters. The report tabs separate
+mapped and unplaced results. No third-party tile or geocoding server receives
+the reader's searches.
+
+7. Measured results and limitations
+------------------------------------
+Local refresh completed 2026-12-14 02:39:48 UTC (13 December, Eastern time).
+These counts describe one observation, not a guarantee or a bundled dataset.
+
+  Benchmark domains represented                 50 / 50
+  Distinct configured sites and feed URLs     100 / 100
+  Sources returning reports                    99 / 100
+  Reports with usable links                       5,502
+  Associated Press results                          100
+  Mapped candidates                               1,525 (27.7%)
+    City / country / region                276 / 1,118 / 131
+    Based on summary rather than headline           164 (included above)
+  Distinct coordinates                               241
+  Unplaced reports                                 3,977
+  Similar-headline groups with multiple reports       200
+
+USA Today's indexed feed returned HTTP 429 in this pass. The directory
+kept it visible instead of substituting other stories. The direct publisher
+endpoint tested separately was also unavailable. Retry on a future scheduled
+check. Other sources may change or rate-limit independently.
+
+Validation compared the registry against all domains in [2], checked every
+returned link's scheme and each point's coordinate range, and checked all
+1,631 polygon rings for false date-line connections. These checks did not
+open every article. Six automated tests cover attribution, feed formats,
+deduplication, location uncertainty, grouping and failed refreshes. Chrome
+desktop and simulated touch runs exercised both directions of the map/list
+link, AP and time filters, pagination, empty searches, manual coordinates,
+reload, undo and rotation. These are not physical-device usability tests.
+
+The 27.7% figure measures placement, not accuracy. There is no global list
+of every event against which to calculate recall. A fair evaluation would
+sample mapped and unplaced reports by region, have two reviewers independently
+identify the event, place and appropriate spatial scale, adjudicate disputes
+and publish city precision, country precision and missed-location rates
+separately. Never infer event frequency from raw marker totals.
+
+8. Which languages belong in a global reader?
+---------------------------------------------
+The original source criterion is English-language reporting. The reader's
+language is a separate choice. A reader in Dhaka can use Bengali to
+explore the same AP links and map as an English-speaking reader in Toronto.
+Changing the interface does not add local newspapers to the registry.
+
+The 12 choices are an editorial shortlist for a global news reader, not a
+universal ranking of languages. Three criteria determine the selection:
+
+  1. Speaker reach. Start with the public top ten in Ethnologue's 2026
+     ranking by native plus second-language speakers [16]. The first ten
+     rows below follow that order. These estimates overlap because some
+     people speak multiple languages. They cannot be added to count readers.
+  2. International reporting. Add Russian, the only UN official language
+     missing from that ten. This covers all six UN languages [17].
+  3. Web publishing. Give the last place to the most common remaining
+     website language. In the 14 December 2026 W3Techs survey German was
+     third (5.9%), behind English and Spanish, ahead of Japanese (4.8%)
+     [18]. These are shares of sites with known content languages, not
+     shares of readers, news outlets or traffic.
+
+The shorter menu trades regional and script coverage for simplicity.
+The multilingual BBC World Service [19] illustrates the case for broader
+access. Actual reader demand could justify a different selection later.
+Reducing menu choices does not reduce the number of headlines translated
+per selection: only the active language runs.
+
+9. Language inventory
+---------------------
+Each row is one menu choice. English counts toward the 12. Simplified
+Chinese represents written Chinese for Mandarin readers; Traditional
+Chinese is not a separate option. Arabic uses Modern Standard Arabic.
+The menu sorts by local name, not by the selection order shown here.
+
+  Code    | English name                 | Local name
+  en      | English                      | English
+  zh-Hans | Chinese (Simplified)         | 简体中文
+  hi      | Hindi                        | हिन्दी
+  es      | Spanish                      | español
+  ar      | Arabic                       | العربية
+  fr      | French                       | français
+  bn      | Bengali                      | বাংলা
+  pt      | Portuguese                   | português
+  id      | Indonesian                   | Indonesia
+  ur      | Urdu                         | اردو
+  ru      | Russian                      | русский
+  de      | German                       | Deutsch
+
+10. Reading direction, search and localization
+----------------------------------------------
+The reader ships 58 interface messages per locale, including instructions,
+map controls, status labels, errors and the external-translation disclosure.
+Selection does not require a translation service. The document language
+changes with the selection [20]. Arabic and Urdu use a right-to-left
+page [21]. The map canvas remains left-to-right: switching
+languages must never reverse east and west. Original English headlines
+carry a separate language declaration. Search fields adapt to typed text.
+
+Browser internationalization functions format numbers, times, durations,
+language names and country labels [22]. The local Node server supplies
+supplemental country names, menu names, time windows and relative times
+when the browser lacks a locale. Numeric formats and some dates may still
+follow the browser default. Fonts depend on installed script support.
+Publisher names, city names, named regions, technical error details and
+the research paper are not automatically translated.
+
+The location editor accepts localized country names as well as the original
+gazetteer spellings. For example, look up Allemagne in French or كندا in
+Arabic. The saved object retains its country code and original coordinates.
+News search includes the original and translated headlines, publishers
+and location labels. A query in the chosen language can gain results while
+translation continues. The reader does not translate the query itself.
+The same search in English can be useful for checking pending reports.
+
+11. Headline translation, privacy and attribution
+-------------------------------------------------
+11.1 What happens when a reader changes language
+
+The earlier version changed the controls first and waited for a second
+action to translate nearby cards. This left unscrolled headlines, related
+reports and the location editor in English. Now the selection itself starts
+translation. English uses the original feed directly. Each of the other 11
+languages has a local translation target. A restored preference also starts
+translation when reports arrive.
+
+Only the selected target is computed. "All" means every distinct headline
+in the current collection, including those outside the active filter or
+the displayed page, not every article ever published or all 11 translations
+at once. Opening a different page, a related group or a location editor
+gives those titles priority. Batch one takes up to four titles to shorten
+the wait for the first results. Later batches take up to 16. A batch of
+displayed headlines stops at the page boundary instead of waiting for
+off-screen titles to finish with it. One batch is in flight per tab.
+Browser translation is sequential [23]; the local model can process a
+batch together [34]. The reader remains usable throughout.
+
+The page and full-feed counters track completed attempts / distinct
+headlines, including any separately marked unavailable. The bar tracks
+the displayed page when there are matches. It disappears when those
+headlines finish, even if thousands remain in the background. Showing
+more reports extends the page counter; filtering changes its scope.
+Identical source titles share a translation, but each publisher, link and
+report count remains separate. A pending card shows its English original
+until the translated text replaces it. Empty, unchanged or incomplete
+results are not presented as translated. A name may legitimately be
+identical in both languages. Retry is available for a failed page title
+without waiting for the rest of the feed.
+
+New reports enter the queue on refresh. Changing language abandons the old
+queue and discards late responses. A local batch already computing may
+finish, but cannot change the new layout. Selecting English restores the
+originals immediately. The page keeps translations in memory by language
+and original text. The local server also reuses up to 30,000 successful
+model results across tabs and reloads; restarting it clears that cache.
+
+11.2 Why use two local translation paths?
+
+In a fresh Chrome profile, 10 of the 11 selected English-to-target pairs
+were downloadable. Urdu required the local model in that environment.
+Browser support is not universal [23,28]. The reader uses a ready browser
+translator when possible. A pack that still needs downloading does not
+block an installed local model. On a browser-only installation, a down
+arrow indicates a model download; the browser may require a fresh click
+after a reload [28]. Network, storage and device policies also apply.
+
+Newsfeed waits up to three seconds for the browser availability check,
+ten seconds to open an installed translator and ten seconds per browser
+translation. A required browser pack download gets up to two minutes.
+If the browser stalls, the installed local model takes over. A local
+request, including reading its response, has a 30-second deadline. If
+neither route can finish, the reader stops showing pending messages,
+keeps the originals and offers Retry. Retrying keeps successful results
+and puts the displayed headlines first. These are application limits,
+not performance guarantees or deadlines imposed by the browser.
+
+The second path uses NLLB-200 distilled 600M [30,31], a multilingual
+sentence translation model. Newsfeed uses the INT8 conversion by mijuanlo
+[32], SentencePiece tokenization [33] and CTranslate2 CPU inference [34].
+Setup checks the SHA-256 digests of four data files from one fixed revision.
+The model is loaded on demand in one local worker, uses two inference
+threads and is released after 60 seconds idle. Allow memory beyond the
+633,370,400 bytes of model files. A large feed can take many minutes,
+particularly on a shared CPU. Translation is progressive, not instant.
+
+Each headline is treated as a separate English sentence (eng_Latn). The
+target is an explicit language and script, e.g. zho_Hans for Simplified
+Chinese, arb_Arab for Arabic and urd_Arab for Urdu. This is not coverage
+of every regional variety. The local path declines inputs over 512 tokens
+rather than silently clipping them
+and requires a complete end-of-sentence prediction. If the browser returns
+an unchanged headline, hits its input limit or fails, the installed model
+can retry locally [29]. Neither engine is a language or fact checker.
+
+Meta describes NLLB-200 as a research model, not a production deployment
+or certified translator [31]. The weights and quantized conversion are
+CC BY-NC 4.0 [32,35]. This is a personal, non-commercial research reader.
+Public or commercial deployment would need a separate review of both model
+and news content rights. These terms do not grant rights to publisher text.
+
+11.3 Privacy and checking a translation
+
+On a local installation the browser uses its own model or posts titles
+and the target code to /api/translate on the loopback reader. On Render
+the server-side model is disabled: automatic translation runs only in
+the reader's browser if supported. The 12 interface languages still work
+without a translation engine. Only current feed titles are eligible for
+local inference. Model installation and browser pack downloads require
+network access, as do
+feed updates. No language change sends headlines to a translation website.
+
+  Optional external service. If automatic translation is unavailable, a
+  MyMemory button on an individual report asks for
+  confirmation before sending that headline. Cancel to send nothing.
+  MyMemory retains submitted text long term and can involve translation
+  partners [26]. Use the original or on-device option if this is not
+  acceptable. Requests contain the original headline and language pair
+  in the URL. As with other internet requests, the service can see network
+  metadata such as the IP address. The reader omits credentials and the
+  referrer. It does not include article bodies, search terms, stored
+  corrections or publisher URLs as additional fields. The specification
+  limits input to 500 UTF-8 bytes per request [24]; the published anonymous
+  allowance is 5,000 characters per day [25]. A failed local translation
+  never authorizes an external one. Support and quotas can change.
+
+The external route is unsuitable for automatically translating the feed.
+At 03:15 UTC on 14 December 2026, a snapshot had 5,604 reports and 5,482
+distinct titles totaling 391,255 Unicode code points. Even a single target
+would be about 78 times the published daily anonymous character allowance
+[25], before considering how a provider counts characters or retains text.
+
+11.4 Would a 1,000-title limit shorten the wait?
+
+Yes, for background completion. In that snapshot the newest 1,000 distinct
+titles covered 1,054 linked reports and 75,637 code points. This would
+reduce the initial workload by 81.8% in title count and 80.7% in text
+length, not necessarily in elapsed time. Loading a model and translating
+the first visible batch would still cost roughly the same. The other
+4,550 reports would initially have only their source headlines available.
+
+A lower-resource alternative would translate those 1,000 first, then
+translate older titles as a reader opens or filters to them. It would
+preserve the directory, map and original links, but a translated-keyword
+search might miss older items indefinitely. This comparison is a workload
+estimate, not a timed trial of a cap. The current reader still queues the
+entire snapshot so that translated search can cover older reports too.
+
+11.5 Reading the result
+
+Translated headlines are marked as machine translations. Expand Original
+to read the English text in the map, list, related reports or location
+editor. The linked publisher page opens unchanged; the reader neither
+translates full articles nor bypasses subscriptions. The URL, publisher,
+grouping, date, place inference and saved pins do not depend on translations.
+
+Translation is a reading aid, not verification. Research documents fluent
+but unsupported output in multilingual translation, especially in lower-
+resource directions [27]. That study is a warning about a class of errors,
+not an accuracy measurement of either engine here. Compare names, numbers,
+negation and quotations with the original before relying on a translation.
+
+12. Multilingual verification and limits
+----------------------------------------
+The current edition was checked in Chrome at 320 and 1,440 CSS pixels
+with controlled headline responses. All 12 choices switched the interface,
+reading direction and headline language as expected. A retired preference
+opened in English, a retained preference survived reload, and saved map
+corrections were preserved. All 11 translation tags were present in the
+installed model vocabulary. These checks do not certify translation quality.
+
+Completion check (14 December 2026 UTC). With a restored French preference,
+a mobile Chrome viewport and 45 previously uncached feed headlines, the
+local model returned the first four in 5.1 seconds. All 30 displayed
+headlines were translated at 16.4 seconds and all 45 at 20.5 seconds.
+The page bar cleared at 30/30 while the feed still read 30/45. In a
+separate check with simulated responses, changing filters during a delay
+still scheduled all 5,457 distinct titles in the snapshot once. Simulated
+stalls in browser availability, startup and translation triggered local
+fallback. A stalled local request left the originals readable and Retry
+worked. No automatic request went to an external translation service.
+
+Historical validation of the wider menu, before the 12-language edition:
+Chrome checks switched through all 50 options at 1440 x 900, 1024 x 768,
+390 x 844, 320 x 844 and 844 x 390 CSS pixels. The checks covered document
+direction, the fixed orientation of the map, markers and horizontal page
+overflow. A separate simulated touch run exercised pagination, AP and date
+filters, a selected location, an Arabic country lookup, preservation of a
+saved correction, language persistence after reload and source search.
+Chrome lacked built-in locale data for Hausa, Nepali and Yoruba; these
+were the cases that motivated the supplemental local data in section 10.
+
+Controlled browser responses exercised local translation success and
+failure, switching languages while a result was pending, cancelled and
+accepted external requests, quota errors, retry, original text and URL
+preservation. A live browser check submitted only the synthetic sentence
+"The weather is sunny in the city." to MyMemory and received "Il fait beau
+dans la ville." Separate synthetic checks accepted zh-CN, zh-TW, tl and no
+for the two Chinese scripts, Filipino and Norwegian. These are service
+smoke tests, not a quality assessment. The installed Chrome reported
+downloadable French and Arabic models; a real model download and all
+possible language pairs were not tested in that initial evaluation.
+
+Automatic translation checks (14 December 2026 UTC). The installed model
+produced a nonempty, changed result for one synthetic sentence in each of
+the 49 target settings: "The city opened a new public library on Saturday."
+The Chinese outputs used different scripts. This tests routing and output,
+not correctness across languages. With the browser engine disabled, all
+36 headlines in a sample of current reports were translated into French,
+including six beyond the first page. The first pass took about 13 seconds;
+a repeat with the server cache took less than one second. The browser
+checks also covered translated related reports, editor text, source URL
+preservation, expansion of originals, a mid-translation switch from Urdu
+to Arabic and immediate return to English.
+
+With controlled translation responses, the full 5,604-report snapshot
+scheduled each of its 5,482 unique titles once. Simulated results also
+exercised the 50 interface options at the five viewport sizes above, with
+no horizontal page overflow. Other checks covered refresh during a batch,
+search results arriving after a query, late results, an unavailable model,
+unchanged predictions, input quota errors, local recovery and explicit
+consent for an individual external request. None of the automatic language
+changes sent a headline to MyMemory.
+
+A separate end-to-end run used the actual French browser pack, already
+installed for this test, and the local model for retries. Chrome displayed
+the first translated headlines after 0.96 seconds. The full queue finished
+in 7 minutes 9 seconds. The browser passed 75 titles to the local model;
+54 gained a usable result. In total, 5,461 of 5,482 distinct titles had
+nonempty, changed output, covering 5,583 of 5,604 linked reports. The
+remaining 21 retained their originals. No external headline requests or
+page errors were observed. The 99.6% output rate is NOT an accuracy score.
+At this run's average throughput, 1,000 titles would take roughly 78
+seconds, excluding installation. Other languages, models and hardware
+can differ considerably.
+
+The automated suite compares this inventory to the catalogs and checks
+localized country lookup and formatting. Functional coverage is not
+native-speaker certification. The interface translations are drafts.
+Before publication, fluent reviewers should check terminology, disclosure
+clarity, date interpretation, script rendering, and mixed-direction reading
+with assistive technology. The restrictions in section 4 still apply.
+
+References and data credits
+---------------------------
+[1] Press Gazette (8 December 2026). Top 50 English-language news sites in
+    the world. Monthly article; see the fixed November table in [2].
+    https://pressgazette.co.uk/media-audience-and-business-data/media_metrics/most-popular-websites-news-world-monthly-2/
+[2] Press Gazette / Similarweb. November 2026 visits, chart bSGN1, version 1.
+    https://datawrapper.dwcdn.net/bSGN1/1/dataset.csv
+[3] Reuters Institute for the Study of Journalism. Digital News Report 2026.
+    https://reutersinstitute.politics.ox.ac.uk/digital-news-report/2026
+[4] Feeder. Drudge Report RSS feed: the feed URL that works. Independent feed.
+    https://feeder.co/knowledge-base/rss-content/drudge-report-rss-feed/
+    https://feedpress.me/drudgereportfeed
+[5] Google News RSS. The channel's copyright field sets the personal-use terms.
+    https://news.google.com/rss/search?q=site%3Aapnews.com%20when%3A7d&hl=en-US&gl=US&ceid=US:en
+[6] Associated Press. AP Media API: Feeds and linked content.
+    https://api.ap.org/media/v/docs/Feeds_and_Linked_Content.htm
+[7] RSS Advisory Board. RSS 2.0 Specification, version 2.0.11.
+    https://www.rssboard.org/rss-specification
+[8] Nottingham, M. and Sayre, R., eds. (2005). The Atom Syndication Format.
+    https://www.rfc-editor.org/info/rfc4287/
+[9] Ribeiro, S., Ferret, O. and Tannier, X. (2017). Unsupervised Event
+    Clustering and Aggregation from Newswire and Web Articles. NLP meets
+    Journalism, pp. 62-67. https://doi.org/10.18653/v1/W17-4211
+[10] Halterman, A. (2023). Mordecai 3: A Neural Geoparser and Event Geocoder.
+     Preprint. https://doi.org/10.48550/arXiv.2303.13675
+[11] Open Geospatial Consortium. GeoRSS Encoding Standard 1.0 (17-002r1).
+     https://www.ogc.org/standards/georss/
+[12] GeoNames geographical database (CC BY), via all-the-cities. Filtered
+     by population and capital status; names normalized for matching.
+     https://www.geonames.org/export/  https://github.com/zeke/all-the-cities
+[13] M. Ledoze and contributors. Countries database (ODbL 1.0).
+     https://github.com/mledoze/countries
+     https://opendatacommons.org/licenses/odbl/1-0/
+[14] Made with Natural Earth, public-domain 1:50m data via world-atlas.
+     https://www.naturalearthdata.com/about/terms-of-use/
+     https://github.com/topojson/world-atlas  https://leafletjs.com/
+[15] D3 Geo projections and RFC 7946 section 3.1.9, antimeridian cutting.
+     https://d3js.org/d3-geo/projection
+     https://www.rfc-editor.org/rfc/rfc7946.html#section-3.1.9
+[16] Ethnologue. The Ethnologue 200 (2026). Public top ten by total speakers.
+     https://www.ethnologue.com/insights/ethnologue200/
+[17] United Nations. Official Languages.
+     https://www.un.org/en/our-work/official-languages
+[18] W3Techs. Usage statistics of content languages for websites. Live survey.
+     https://w3techs.com/technologies/overview/content_language
+[19] BBC Studios. BBC World Service. International broadcasting and languages.
+     https://www.bbcstudios.com/platforms/bbc-world-service/
+[20] W3C Internationalization. Declaring language in HTML.
+     https://www.w3.org/International/questions/qa-html-language-declarations
+[21] W3C Internationalization. Structural markup and right-to-left text in HTML.
+     https://www.w3.org/International/questions/qa-html-dir
+[22] MDN Web Docs. Intl.DisplayNames and internationalization APIs.
+     https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames
+[23] Chrome for Developers. Translator API: availability and on-device use.
+     https://developer.chrome.com/docs/ai/translator-api
+[24] Translated. MyMemory API technical specifications.
+     https://mymemory.translated.net/doc/spec.php
+[25] Translated. MyMemory API usage limits.
+     https://mymemory.translated.net/doc/usagelimits.php
+[26] Translated. MyMemory terms and conditions, including data retention.
+     https://mymemory.translated.net/terms-and-conditions
+[27] Guerreiro, N. M., Alves, D. M., Waldendorf, J., Haddow, B., Birch, A.,
+     Colombo, P. and Martins, A. F. T. (2023). Hallucinations in Large
+     Multilingual Translation Models. Transactions of the Association for
+     Computational Linguistics 11, 1500-1517.
+     https://aclanthology.org/2023.tacl-1.85/
+     https://doi.org/10.1162/tacl_a_00615
+[28] MDN Web Docs. Translator availability and creation: language pairs,
+     activation, model downloads, progress, cancellation and exceptions.
+     https://developer.mozilla.org/en-US/docs/Web/API/Translator/availability_static
+     https://developer.mozilla.org/en-US/docs/Web/API/Translator/create_static
+[29] MDN Web Docs. Translator.translate(): output, cancellation and limits.
+     https://developer.mozilla.org/en-US/docs/Web/API/Translator/translate
+[30] NLLB Team et al. (2022). No Language Left Behind: Scaling Human-Centered
+     Machine Translation. arXiv:2207.04672. https://arxiv.org/abs/2207.04672
+[31] Meta AI. NLLB-200 distilled 600M. Model card, intended uses and limits.
+     https://huggingface.co/facebook/nllb-200-distilled-600M
+[32] mijuanlo. CTranslate2 INT8 quantization of Meta's NLLB-200 distilled
+     600M. Newsfeed uses the conversion without modifying its weights.
+     https://huggingface.co/mijuanlo/nllb-200-distilled-600M-ct2-int8/tree/16bc5ff0482f9f1c0d35bdef950721ce58640789
+[33] Kudo, T. and Richardson, J. (2018). SentencePiece: A simple and language
+     independent subword tokenizer and detokenizer for Neural Text Processing.
+     EMNLP System Demonstrations, 66-71. https://doi.org/10.18653/v1/D18-2012
+[34] OpenNMT. CTranslate2: CPU inference, batching and performance.
+     https://opennmt.net/CTranslate2/python/ctranslate2.Translator.html
+     https://opennmt.net/CTranslate2/performance.html
+     https://opennmt.net/CTranslate2/installation.html
+[35] Creative Commons. Attribution-NonCommercial 4.0 International.
+     https://creativecommons.org/licenses/by-nc/4.0/
+[36] Render. Blueprint specification and generated environment variables.
+     https://render.com/docs/blueprint-spec
+[37] Render. Free web service limits, cold starts and ephemeral storage.
+     https://render.com/docs/free
+[38] Render. Web service port binding and health checks.
+     https://render.com/docs/web-services
+     https://render.com/docs/health-checks
+
+Typography: DM Sans and Source Serif 4 via Fontsource (SIL Open Font License).
+See package-lock.json and installed packages for exact versions and licenses.

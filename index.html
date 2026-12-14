@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Newsfeed | World map</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23e74c25'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/leaflet.css">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/leaflet.js" defer></script>
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 19 5M6 5h13v13"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20M4 6.5Q12 9 20 6.5M4 17.5Q12 15 20 17.5"/></symbol>
+  </svg>
+  <header>
+    <div class="shell mast">
+      <a href="/" class="brand"><svg aria-hidden="true"><use href="#globe"/></svg>Newsfeed<span>.</span></a>
+      <nav aria-label="Reader view">
+        <button data-view="map" data-text="map" aria-pressed="true">World map</button>
+        <button data-view="list" data-text="headlines" aria-pressed="false">Headlines</button>
+        <button data-view="sources" aria-pressed="false"><span data-text="sources">Sources</span> <small id="siteCount"></small></button>
+      </nav>
+      <label class="search"><svg aria-hidden="true"><use href="#search"/></svg>
+        <input id="searchBox" type="search" dir="auto" aria-label="Search reports" placeholder="Search news, places, sources">
+        <kbd>/</kbd>
+      </label>
+      <select id="language" data-aria="language" aria-label="Language"></select>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="toolbar">
+      <div>
+        <div class="eyebrow"><span id="signal"></span><span id="update" role="status">Connecting to feeds</span></div>
+        <h1 id="title">Global briefing</h1>
+      </div>
+      <div class="filters" id="filters">
+        <select id="publisher" data-aria="sources" aria-label="Filter by source"><option data-text="allSources" value="">All sources</option></select>
+        <select id="period" data-aria="allDates" aria-label="Publication time">
+          <option value="0">All available</option>
+          <option value="6">Last 6 hours</option>
+          <option value="24">Last 24 hours</option>
+          <option value="48">Last 48 hours</option>
+          <option value="168">Last 7 days</option>
+        </select>
+      </div>
+    </div>
+    <div id="problem" role="alert" hidden></div>
+    <div id="localeError" role="alert"></div>
+    <div id="translation" hidden>
+      <progress id="translationProgress" hidden></progress>
+      <span id="translationStatus"></span>
+      <button id="translate" hidden></button>
+    </div>
+    <div id="desk">
+      <section id="atlas" data-aria="map" aria-label="Map and locations">
+        <div class="mapFrame">
+          <div id="map" dir="ltr" data-aria="map" aria-label="World news map. Choose a marker to filter the reports." tabindex="0"></div>
+          <div id="mapError" role="alert" hidden></div>
+          <button id="resetMap"><svg aria-hidden="true"><use href="#globe"/></svg><span data-text="reset">Reset view</span></button>
+        </div>
+        <div class="legend">
+          <span><i></i><span data-text="mapped">Mapped</span>: <b id="mapCount">0</b></span>
+          <span id="placeCount"></span>
+          <a href="/newsfeed.txt" data-text="research" target="_blank" rel="noopener">Research and credits</a>
+        </div>
+        <section class="locations">
+          <h2 id="locationTitle">Most covered places</h2>
+          <div id="locations"></div>
+        </section>
+      </section>
+      <section id="feed" data-aria="reports" aria-label="Reports">
+        <div class="feedHead">
+          <h2><span data-text="latest">Latest reports</span> <span id="reportCount"></span></h2>
+          <button id="clear" data-text="clear" hidden>Clear filters</button>
+        </div>
+        <div class="tabs" data-aria="locations" aria-label="Location filter">
+          <button data-kind="all" data-text="all" aria-pressed="true">All reports</button>
+          <button data-kind="mapped" data-text="mapped" aria-pressed="false">Mapped</button>
+          <button data-kind="unplaced" data-text="unplaced" aria-pressed="false">Unplaced</button>
+        </div>
+        <button id="selection" hidden></button>
+        <div id="articles"></div>
+        <button id="more" data-text="more" hidden>Show more reports</button>
+      </section>
+    </div>
+    <section id="directory" hidden>
+      <p id="sourceNote"></p>
+      <div id="sourceStats"></div>
+      <div id="sites"></div>
+    </section>
+    <footer>
+      <span><span data-text="personal"></span> &middot; <a id="health" href="#directory">Source status</a></span>
+      <span><a href="https://news.google.com/" target="_blank" rel="noopener">Google News</a> RSS &middot; <a href="/newsfeed.txt" data-text="research" target="_blank" rel="noopener">Research &amp; credits</a> (EN)</span>
+    </footer>
+  </main>
+  <dialog id="editor" aria-labelledby="editTitle">
+    <button id="closeEditor" data-aria="close" aria-label="Close location editor">&times;</button>
+    <h2 id="editTitle" data-text="locate">Set report location</h2>
+    <div id="reportTitle"></div>
+    <p id="evidence"></p>
+    <label for="lookup" data-text="hint">City, country or decimal latitude, longitude</label>
+    <input id="lookup" type="search" dir="auto" placeholder="48.86, 2.35" autocomplete="off" autofocus>
+    <div id="choices" aria-live="polite"></div>
+    <p id="editorError" role="alert"></p>
+    <div class="actions"><button id="removePlace" data-text="remove">Mark unplaced</button><button id="original" data-text="restore">Restore automatic</button></div>
+    <small data-text="local"></small>
+  </dialog>
+</body>
+</html>
