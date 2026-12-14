@@ -19,6 +19,12 @@ function linkFor(item) {
   return url.href;
 }
 
+function matchesPublisher(url, domain) {
+  if (!URL.canParse(url)) return false;
+  const host = new URL(url).hostname;
+  return host === domain || host.endsWith(`.${domain}`);
+}
+
 function pointFor(item) {
   const point = text(item["georss:point"]).split(/\s+/);
   const pair = point.length === 2 ? point : [text(item["geo:lat"]), text(item["geo:long"])];
@@ -38,23 +44,21 @@ export function parseFeed(xml, source) {
   const reports = new Map();
   for (const item of items) {
     const url = linkFor(item);
-    if (!url) continue;
+    if (!url || (source.publisherLinksOnly && !matchesPublisher(url, source.domain))) continue;
     let title = text(item.title);
     const publisher = text(item.source);
     if (source.indexed) {
-      if (source.domain !== "news.google.com") {
-        const site = item.source?.["@_url"];
-        if (!URL.canParse(site)) continue;
-        const host = new URL(site).hostname;
-        if (host !== source.domain && !host.endsWith(`.${source.domain}`)) continue;
-      }
+      if (source.domain !== "news.google.com" && !matchesPublisher(item.source?.["@_url"], source.domain)) continue;
       if (publisher && title.endsWith(` - ${publisher}`)) title = title.slice(0, -publisher.length - 3);
     }
     if (!title || reports.has(url)) continue;
+    const author = source.requireAuthor ? list(item["dc:creator"]).map(text).filter(Boolean).join(", ") : "";
+    if (source.requireAuthor && !author) continue;
     const time = Date.parse(text(item.pubDate ?? item.published ?? item["dc:date"] ?? item.updated));
     const lead = source.indexed ? "" : text(item.summary ?? item.description).slice(0, 300);
     reports.set(url, {
       title, url, source: source.domain, publisher: source.domain === "news.google.com" ? publisher : "",
+      ...(author && { author }),
       time: Number.isFinite(time) ? time : null, place: pointFor(item) ?? locate(title, lead)
     });
   }

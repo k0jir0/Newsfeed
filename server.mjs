@@ -7,21 +7,25 @@ import { geoProject } from "d3-geo-projection";
 import { feature } from "topojson-client";
 import world from "world-atlas/countries-50m.json" with { type: "json" };
 import countries from "world-countries";
-import { sources } from "./sources.mjs";
+import { publicSources, sources } from "./sources.mjs";
 import { createReader } from "./reader.mjs";
 import { findPlaces } from "./places.mjs";
 import { catalogs } from "./catalog.js";
 import { installed, targets, translateTitles } from "./local-translator.mjs";
 
 const hosted = process.env.RENDER === "true";
+const publicEdition = hosted && process.env.NEWSFEED_EDITION === "public";
 const host = hosted ? "0.0.0.0" : "127.0.0.1";
 const port = Number(process.env.PORT ?? (hosted ? 10000 : 48490));
-const password = process.env.NEWSFEED_PASSWORD;
-if (hosted && (!password || password.trim().length < 24)) {
-  throw new Error("Render requires a generated NEWSFEED_PASSWORD of at least 24 characters");
+let access;
+if (hosted && !publicEdition) {
+  const password = process.env.NEWSFEED_PASSWORD;
+  if (!password || password.trim().length < 24) {
+    throw new Error("Personal Render deployments require a generated NEWSFEED_PASSWORD of at least 24 characters");
+  }
+  access = Buffer.from(`newsfeed:${password}`);
 }
-const access = hosted ? Buffer.from(`newsfeed:${password}`) : null;
-const reader = createReader(sources);
+const reader = createReader(publicEdition ? publicSources : sources);
 // Split rings at the date line before Leaflet connects the two ends across the map.
 const projection = geoEquirectangular().translate([0, 0]).scale(180 / Math.PI).precision(0);
 const land = JSON.stringify(geoProject(feature(world, world.objects.countries), projection));
@@ -120,7 +124,9 @@ const server = createServer(async (req, res) => {
     if (pathname === "/world.json") return send(200, "application/json", land);
     if (pathname === "/api/news") {
       void reader.refresh();
-      return send(200, "application/json", JSON.stringify({ ...reader.data(), hosted, localTranslation: !hosted && installed }));
+      return send(200, "application/json", JSON.stringify({
+        ...reader.data(), hosted, publicEdition, localTranslation: !hosted && installed
+      }));
     }
     if (pathname === "/api/places" || pathname === "/api/locale") {
       const language = searchParams.get("lang") ?? "en";

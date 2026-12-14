@@ -1,6 +1,6 @@
 NEWSFEED: A WORLD MAP OF ENGLISH-LANGUAGE REPORTING
 Technical paper and operating guide | 13 December 2026 (Eastern time)
-Automatic headline translation revision | 14 December 2026 (UTC)
+Public and personal editions | 14 December 2026 (UTC)
 
 Original brief
 --------------
@@ -11,8 +11,9 @@ Perform any research necessary, citing research papers within this document, exp
 
 Abstract
 --------
-Newsfeed is a personal, non-commercial reader for 100 English-language news
-sites. The Associated Press appears first. The directory includes all 50
+Newsfeed has a public edition with seven sources and a separate personal,
+non-commercial reader for 100 English-language news sites. The personal
+directory starts with the Associated Press. It includes all 50
 brands in a dated global visits ranking and 50 additional outlets. The reader
 links to articles rather than reproducing them. Its map answers "Which reports
 mention this place?" more reliably than "What exactly happened here?"
@@ -21,7 +22,7 @@ Chinese. Selecting a non-English option starts translation of the whole
 current feed, not just the first page. The original reports remain
 the evidence used to locate and group events.
 
-In the measured refresh, 99 sources returned 5,502 linked reports. Of these,
+In the measured personal refresh, 99 sources returned 5,502 linked reports. Of these,
 1,525 had a location candidate; 3,977 remained available without a pin. The
 leading limitation was not drawing the map, but deciding which place a report
 was about. An empty area means no current matches, not no events. Neither
@@ -29,7 +30,13 @@ these numbers nor a successful connection establish exhaustive coverage.
 
 1. Run and use the reader
 -------------------------
-Use Node.js 22.12 or later and npm. In PowerShell, from this Newsfeed folder:
+Open https://newsfeed-world.onrender.com/ for the public map and headlines.
+No account, password or installation is required. The public sources and
+credits are listed in section 4. The directory in section 3, the ranking
+and the full-feed benchmarks describe the personal collection.
+
+To use the personal edition locally, use Node.js 22.12 or later and npm.
+In PowerShell, from this Newsfeed folder:
 
     npm.cmd ci --ignore-scripts
     npm.cmd run setup-translation
@@ -52,12 +59,13 @@ address without starting a second server. Stop a foreground run with Ctrl+C.
 Set $env:PORT before starting to use another port. Opening index.html as a
 file will not start the feed reader. Fetching new reports needs the internet.
 
-For a personal Render deployment, use the repository's render.yaml
-Blueprint [36]. It creates a free Node web service, runs the tests and
-generates NEWSFEED_PASSWORD. Use the service's HTTPS URL, username newsfeed
-and the generated value in the service's Environment settings. Do not
-share the password or publish the resulting feed. The free service can
-take about a minute to wake after 15 minutes of inactivity [37]. The
+For a public Render deployment, select render-public.yaml as the Blueprint
+path [36]. For personal hosting use render.yaml, username newsfeed and
+the generated NEWSFEED_PASSWORD in the service's Environment settings.
+Do not share that password or publish the personal feed. Both Blueprints
+run tests before starting. Each free service can take about a minute to
+wake after 15 minutes of inactivity; active services share the workspace's
+monthly free hours [37]. The
 browser's language choice and location corrections are specific to the
 site address; a hosted copy does not import them from localhost.
 
@@ -85,7 +93,7 @@ site address; a hosted copy does not import them from localhost.
               decimal degrees. Select a result, mark unplaced, or restore
               the automatic match. Changes are keyed by article URL in this
               browser's local storage; they are not sent to a map provider.
-  Sources     The AP-first directory shows which feeds returned reports,
+  Sources     Each edition shows which feeds returned reports,
               their routes and any errors. Select a source name to read
               its reports. Website and feed links open independently.
 
@@ -108,8 +116,8 @@ and South America, the Caribbean and Oceania, including Pacific islands.
 English editions and regional reporting still leave substantial language,
 access and local-news gaps. Some feeds mix languages and subject areas.
 
-3. Directory
-------------
+3. Personal directory
+---------------------
 The first entry is Associated Press (AP News). Each domain below corresponds
 to a named entry in sources.mjs. That registry supplies the exact feed links
 and is the single source for the website and ingestion process.
@@ -170,13 +178,37 @@ and is the single source for the website and ingestion process.
 
 4. Collection, rights and freshness
 ------------------------------------
-By default the server listens on loopback only. On Render it binds to
-the platform port on all interfaces [38] and requires sign-in for the
-reader, assets and API. It refuses to start without a strong configured
-password. The unauthenticated /healthz probe reports status and the Git
-revision only; it neither reads nor returns headlines.
+The local server listens on loopback only. On Render it binds to the
+platform port [38]. Each instance selects one collection at startup.
+The /healthz probe reports status and Git revision, not headlines.
 
-The reader uses 74 configured feed URLs outside
+Public edition. With RENDER=true and NEWSFEED_EDITION=public, the server
+only fetches the following direct feeds. This is a separate selection, not
+the traffic ranking. It mixes journalism, government communications and
+scientific updates. Official announcements reflect the issuing bodies'
+views, not independent reporting. Feed availability and terms can change.
+
+  Global Voices [39]             English reporting, CC BY 3.0
+  Pressenza [40]                English reporting, Creative Commons 4.0
+  SAnews.gov.za [41]            South African government news
+  GOV.UK [42]                   UK government news and communications
+  European Commission [43]      EU press releases, CC BY 4.0
+  NASA [44]                     Agency news releases
+  U.S. Geological Survey [45]   Significant earthquakes in the past month
+
+Contains public sector information licensed under the Open Government
+Licence v3.0 [42]. Credit: U.S. Geological Survey [45]. EU press releases
+are credited to the European Commission, European Union [43]. Public
+reports link to the publisher's own domain. For Global Voices and Pressenza
+we also require the feed's named author(s). The site shows the headline and
+link, not the story, photographs or embedded media. Machine translations are
+marked and can be compared with the English original. Map locations and
+groupings are Newsfeed's interpretations. No endorsement is implied.
+
+Personal edition. This is the default on Render and requires a strong
+password before startup. The reader, its assets and APIs require sign-in.
+Neither an HTTP parameter nor a missing password selects the public mode.
+The personal reader uses 74 configured feed URLs outside
 Google News, including an independent Drudge link feed [4]. Google News
 supplies 25 site-filtered searches and its general English-language feed.
 The searches request a seven-day window, not an archive. They check the
@@ -186,7 +218,7 @@ come from the personal reader feed [5], not a licensed AP wire connection.
 AP documents a separate API for subscribers [6].
 
 The copyright notice in Google's feed restricts it to personal, non-commercial
-feed readers [5]. Do not publish this installation as a public news service.
+feed readers [5]. Do not publish this collection as a public news service.
 Before redistribution, replace restricted feeds with authorized alternatives
 and check each publisher's terms. Following an article sends the reader to
 the external site or feed redirect. The app does not download article pages,
@@ -347,7 +379,7 @@ The menu sorts by local name, not by the selection order shown here.
 
 10. Reading direction, search and localization
 ----------------------------------------------
-The reader ships 58 interface messages per locale, including instructions,
+The reader ships 59 interface messages per locale, including instructions,
 map controls, status labels, errors and the external-translation disclosure.
 Selection does not require a translation service. The document language
 changes with the selection [20]. Arabic and Urdu use a right-to-left
@@ -452,9 +484,9 @@ can retry locally [29]. Neither engine is a language or fact checker.
 
 Meta describes NLLB-200 as a research model, not a production deployment
 or certified translator [31]. The weights and quantized conversion are
-CC BY-NC 4.0 [32,35]. This is a personal, non-commercial research reader.
-Public or commercial deployment would need a separate review of both model
-and news content rights. These terms do not grant rights to publisher text.
+CC BY-NC 4.0 [32,35]. This model is for the local, non-commercial research
+reader only. Neither Render edition deploys it. These terms do not grant
+rights to publisher text.
 
 11.3 Privacy and checking a translation
 
@@ -694,6 +726,26 @@ References and data credits
 [38] Render. Web service port binding and health checks.
      https://render.com/docs/web-services
      https://render.com/docs/health-checks
+[39] Global Voices. Feed embedding, author credit and attribution.
+     https://globalvoices.org/feeds/
+     https://globalvoices.org/about/global-voices-attribution-policy/
+     https://creativecommons.org/licenses/by/3.0/
+[40] Pressenza. Distribution by RSS and reproduction with attribution.
+     https://www.pressenza.com/about-us/
+     https://www.pressenza.com/2024/12/pressenza-why-we-are-a-press-agency/
+[41] SAnews.gov.za. Media use and required credit.
+     https://www.sanews.gov.za/content/user-policy
+[42] GOV.UK. Feed reuse and Open Government Licence v3.0.
+     https://www.gov.uk/help/terms-conditions
+     https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+[43] European Commission. Reuse, attribution and identification of changes.
+     https://commission.europa.eu/legal-notice_en
+     https://creativecommons.org/licenses/by/4.0/
+[44] NASA. Informational use, credit and third-party exclusions.
+     https://www.nasa.gov/nasa-brand-center/images-and-media/
+[45] U.S. Geological Survey. USGS-authored data and earthquake Atom feeds.
+     https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
+     https://earthquake.usgs.gov/earthquakes/feed/v1.0/atom.php
 
 Typography: DM Sans and Source Serif 4 via Fontsource (SIL Open Font License).
 See package-lock.json and installed packages for exact versions and licenses.

@@ -16,30 +16,40 @@ import { sources } from "./sources.mjs";
 const direct = { domain: "example.org", indexed: false };
 const rss = items => `<rss><channel>${items}</channel></rss>`;
 
-test("Render refuses to start without a reader password", () => {
+test("the default personal Render deployment refuses to start without a reader password", () => {
   const result = spawnSync(process.execPath, ["server.mjs"], {
     cwd: import.meta.dirname, encoding: "utf8", timeout: 15000, windowsHide: true,
-    env: { ...process.env, RENDER: "true", PORT: "0", NEWSFEED_PASSWORD: "" }
+    env: { ...process.env, RENDER: "true", PORT: "0", NEWSFEED_EDITION: "", NEWSFEED_PASSWORD: "" }
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /NEWSFEED_PASSWORD/);
 });
 
-test("only health is public on Render, and the reader does not expose the local model", { timeout: 20000 }, async context => {
-  const password = randomBytes(32).toString("base64url");
-  const child = spawn(process.execPath, ["server.mjs"], {
+async function hostedReader(context, edition, password) {
+  const child = spawn(process.execPath, ["--input-type=module", "--eval", `
+    globalThis.fetch = async feed => new Response(
+      "<rss><channel><item><title>Update from Toronto</title><dc:creator>News desk</dc:creator><link>" +
+      new URL("/report", feed) + "</link></item></channel></rss>"
+    );
+    await import("./server.mjs");
+  `], {
     cwd: import.meta.dirname, windowsHide: true, stdio: ["ignore", "pipe", "inherit"],
-    env: { ...process.env, RENDER: "true", PORT: "0", NEWSFEED_PASSWORD: password }
+    env: { ...process.env, RENDER: "true", PORT: "0", NEWSFEED_EDITION: edition, NEWSFEED_PASSWORD: password }
   });
   context.after(() => child.kill());
   const lines = createInterface({ input: child.stdout });
   const { value: ready } = await lines[Symbol.asyncIterator]().next();
   assert.match(ready, /http:\/\/0\.0\.0\.0:\d+/);
-  const base = `http://127.0.0.1:${new URL(ready.split(" ")[1]).port}`;
+  return `http://127.0.0.1:${new URL(ready.split(" ")[1]).port}`;
+}
+
+test("the personal Render reader still protects the full collection", { timeout: 20000 }, async context => {
+  const password = randomBytes(32).toString("base64url");
+  const base = await hostedReader(context, "", password);
   const auth = value => ({ Authorization: `Basic ${Buffer.from(`newsfeed:${value}`).toString("base64")}` });
   const health = await fetch(`${base}/healthz`);
   assert.equal((await health.json()).status, "ok");
-  for (const path of ["/", "/app.js", "/api/news", "/world.json"]) {
+  for (const path of ["/", "/app.js", "/api/news", "/api/news?edition=public", "/world.json"]) {
     const response = await fetch(base + path);
     assert.equal(response.status, 401);
     assert.match(response.headers.get("www-authenticate"), /^Basic /);
@@ -47,7 +57,39 @@ test("only health is public on Render, and the reader does not expose the local 
   assert.equal((await fetch(base, { headers: auth(password.slice(1) + "!") })).status, 401);
   const headers = auth(password);
   assert.equal((await fetch(base, { headers })).status, 200);
+  const data = await (await fetch(`${base}/api/news`, { headers })).json();
+  assert.equal(data.publicEdition, false);
+  assert.deepEqual(data.status.map(s => s.domain), sources.map(s => s.domain));
   assert.equal((await fetch(`${base}/api/translate`, { method: "POST", headers })).status, 403);
+});
+
+test("public Render visitors can use the reader but cannot select personal feeds", { timeout: 20000 }, async context => {
+  const base = await hostedReader(context, "public", "");
+  for (const path of ["/", "/app.js", "/world.json", "/api/locale?lang=fr", "/api/news"]) {
+    const response = await fetch(base + path);
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.has("www-authenticate"), false);
+    await response.body.cancel();
+  }
+  const data = await (await fetch(`${base}/api/news?edition=personal`)).json();
+  assert.equal(data.publicEdition, true);
+  assert.equal(data.localTranslation, false);
+  const personalFeeds = new Set(sources.map(source => source.feed));
+  assert.ok(data.status.length > 0);
+  assert.ok(data.status.every(s => s.terms && !s.indexed && !personalFeeds.has(s.feed)));
+  assert.deepEqual(new Set(data.reports.map(r => r.source)), new Set(data.status.map(s => s.domain)));
+  assert.equal((await fetch(`${base}/api/translate`, { method: "POST" })).status, 403);
+});
+
+test("public credits retain joint authors and exclude unsigned or off-publisher items", () => {
+  const item = (url, authors) => `<item><title>City news</title><link>${url}</link>
+    ${authors.map(name => `<dc:creator>${name}</dc:creator>`).join("")}</item>`;
+  const rows = parseFeed(rss(item("https://www.example.org/one", ["Desk A", "Desk B"]) +
+    item("https://example.org/two", []) + item("https://notexample.org/three", ["Desk C"])),
+  { ...direct, publisherLinksOnly: true, requireAuthor: true });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].author, "Desk A, Desk B");
+  assert.equal(rows[0].url, "https://www.example.org/one");
 });
 
 test("every documented locale has the same complete interface and can format reader data", () => {

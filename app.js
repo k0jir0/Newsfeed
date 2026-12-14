@@ -91,7 +91,8 @@ function placeOf(report) {
 
 function publisherOf(report) {
   const source = sources.get(report.source);
-  return report.publisher ? `${report.publisher} · ${source.name}` : source.name;
+  const credit = report.author || report.publisher;
+  return credit ? `${credit} · ${source.name}` : source.name;
 }
 
 function choose(entries) {
@@ -127,6 +128,7 @@ function reportCard(report) {
     time.title = new Date(report.time).toLocaleString(language);
   }
   line.append(name, time);
+  if (source.license) line.append(link(source.license, source.terms));
   if (source.error) line.append(element("small", t.cached, "warn"));
   const heading = element("h3");
   const headline = link(report.title, report.url);
@@ -213,14 +215,17 @@ function directory() {
       changeView("map");
       window.scrollTo(0, 0);
     });
-    const route = site.indexed ? "Google News RSS" : site.domain === "drudgereport.com" ? "FeedPress RSS" : "RSS";
+    const route = site.indexed ? "Google News RSS" : site.domain === "drudgereport.com" ? "FeedPress RSS" :
+      site.feed.endsWith(".atom") ? "Atom" : "RSS";
     const info = site.error ? `${t.error}: ${site.error}${site.count ? ` · ${metric(t.cached, site.count)}` : ""}` :
       site.pending ? `${t.checking}…` : metric(t.reports, site.count);
     const status = element("small", info, site.error || (!site.count && !site.pending) ? "warn" : "ok");
     if (site.checked) status.title = `${t.checked}: ${new Date(site.checked).toLocaleString(language)}`;
     const links = element("div");
     links.append(link(site.domain, `https://${site.domain}`), link(route, site.feed));
-    row.append(element("small", site.benchmark ? `${t.top} ${count(50)}` : t.international), button, status, links);
+    if (site.terms) links.append(link(site.license ?? t.research, site.terms));
+    const category = site.benchmark ? `${t.top} ${count(50)}` : t.international;
+    row.append(element("small", data.publicEdition ? t.publicEdition : category), button, status, links);
     $("sites").append(row);
   }
 }
@@ -369,6 +374,10 @@ function updateStatus() {
   const pending = data.status.filter(s => s.pending).length;
   const failed = data.status.filter(s => s.error).length;
   const loaded = data.status.filter(s => s.count && !s.error).length;
+  if (sources.size) {
+    $("edition").textContent = data.publicEdition ? t.publicEdition : t.personal;
+    $("sourceNote").hidden = $("googleCredit").hidden = data.publicEdition;
+  }
   $("siteCount").textContent = count(sources.size);
   $("health").textContent = `${metric(t.sources, loaded)}/${count(sources.size)}${failed ? ` · ${metric(t.error, failed)}` : ""}`;
   $("signal").className = data.running ? "checking" : loaded ? "ready" : "";
