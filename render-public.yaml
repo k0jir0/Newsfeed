@@ -10,5 +10,3 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "26"
-      - key: NEWSFEED_EDITION
-        value: public

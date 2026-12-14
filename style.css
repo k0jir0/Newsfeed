@@ -47,8 +47,6 @@ h1 { font: 650 clamp(35px, 3.2vw, 53px)/1.1 var(--serif); letter-spacing: -.046e
 #signal.ready { background: #188466; box-shadow: 0 0 0 3px #18846619 }
 #signal.checking { background: #cf7c18 }
 .filters { gap: 9px; max-width: 100% }
-#connect { font-size: 14px; font-weight: 640; color: #a0391d; min-height: 42px; max-width: 200px }
-#connectionError { color: #922f14; margin-bottom: 12px; overflow-wrap: anywhere }
 select { min-height: 42px; border: 1px solid #c8d0cc; padding: 0 32px 0 13px; appearance: none; background: white url("data:image/svg+xml,%3Csvg viewBox='0 0 16 16' fill='none' stroke='%23142f31' stroke-width='1.6' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E") right 11px center/14px no-repeat; border-radius: 7px; font-size: 14px; font-weight: 570; min-width: 0; text-overflow: ellipsis }
 #publisher { max-width: 195px }
 #language { flex: none; width: 155px }
@@ -59,7 +57,7 @@ select { min-height: 42px; border: 1px solid #c8d0cc; padding: 0 32px 0 13px; ap
 #translation, .translationNote { font-size: 13px; line-height: 1.5; color: var(--muted) }
 #translation { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 16px; overflow-wrap: anywhere }
 #translationProgress { width: 132px; max-width: 100%; accent-color: var(--ink) }
-#translate { border-radius: 6px; padding: 10px 14px; background: var(--ink); color: white }
+#translate, #translatePage { border-radius: 6px; padding: 10px 14px; background: var(--ink); color: white }
 .translationNote button { color: #a0391d; font-weight: 620; min-height: 32px; display: block; text-align: start }
 .translationNote summary { font-weight: 500; color: var(--muted); padding: 3px 0 }
 .translationNote details > span { display: block; margin-block: 4px 10px }
@@ -168,7 +166,6 @@ dialog input { display: block; width: 100%; border: 1px solid #9faea8; padding: 
 }
 @media(max-width: 660px) {
   .filters { flex-wrap: wrap }
-  #connect { width: 100%; max-width: none; text-align: start }
   .shell { width: calc(100% - 32px) }
   .toolbar { flex-direction: column; align-items: stretch; gap: 14px; padding: 20px 0 15px }
   .filters select { flex: 1; max-width: 52%; font-size: 14px; min-height: 44px }

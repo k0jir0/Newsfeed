@@ -1,6 +1,6 @@
 NEWSFEED: A WORLD MAP OF ENGLISH-LANGUAGE REPORTING
 Technical paper and operating guide | 13 December 2026 (Eastern time)
-Public and personal editions | 14 December 2026 (UTC)
+https://newsfeed-world.onrender.com/ | 14 December 2026 (UTC)
 
 Original brief
 --------------
@@ -11,86 +11,38 @@ Perform any research necessary, citing research papers within this document, exp
 
 Abstract
 --------
-Both editions use the same directory of 100 English-language news sites.
-The public reader links to coverage indexed by the GDELT Project [39-41].
-The personal reader uses RSS and Atom. Both start with the Associated
+Newsfeed matches coverage indexed by the GDELT Project [39-41] to
+a directory of 100 English-language news sites starting with the Associated
 Press. The directory includes all 50
 brands in a dated global visits ranking and 50 additional outlets. The reader
 links to articles rather than reproducing them. Its map answers "Which reports
 mention this place?" more reliably than "What exactly happened here?"
 Readers can choose from 12 languages, including English and Simplified
-Chinese. Selecting a non-English option starts translation of the whole
-current feed, not just the first page. The original reports remain
+Chinese. Supported browsers translate the whole feed, starting with
+the displayed headlines. The original reports remain
 the evidence used to locate and group events.
 
-In the measured personal refresh, 99 sources returned 5,502 linked reports. Of these,
-1,525 had a location candidate; 3,977 remained available without a pin. The
+In a seven-day sample, 58 sources returned 5,593 linked reports. Of these,
+1,367 had a location candidate; 4,226 remained available without a pin. The
 leading limitation was not drawing the map, but deciding which place a report
 was about. An empty area means no current matches, not no events. Neither
 these numbers nor a successful connection establish exhaustive coverage.
 
 1. Run and use the reader
 -------------------------
-Open https://newsfeed-world.onrender.com/ for the public map and headlines.
-No account, password or installation is required. The public sources and
-credits are listed in section 4. Section 3 applies to both editions. The
-original full-feed benchmarks describe the personal collection.
-
-To use the personal edition locally, use Node.js 22.12 or later and npm.
-In PowerShell, from this Newsfeed folder:
-
-    npm.cmd ci --ignore-scripts
-    npm.cmd run setup-translation
-    npm.cmd test
-    npm.cmd start
-
-The second command is a one-time setup for all-language translation. The
-model is not included in the repository. For a new Windows installation use
-64-bit Python with venv and pip on PATH (tested with Python 3.15.2). The
-command creates a project-local .venv, installs the two pinned inference
-packages and their dependencies, and downloads about 633 MB of model data
-into .cache\nllb. These directories are not part of the source tree in Git.
-Restart the reader after setup. Without this step, the reader and all
-interface languages still work, but automatic headline coverage depends
-on the browser. See section 11 for model terms and resource requirements.
-
-Open http://127.0.0.1:48490/ in a browser. Installation is only necessary
-on first setup or after dependency changes. If already running, open that
-address without starting a second server. Stop a foreground run with Ctrl+C.
-Set $env:PORT before starting to use another port. Opening index.html as a
-file will not start the feed reader. Fetching new reports needs the internet.
-
-For the exact local results on the public map, start the local reader at
-the default address. In the public tab choose Use my local reader. Allow
-the new window and confirm there. Keep it open for updates. Close it or
-choose Public edition to disconnect. If the window cannot open, check
-the local address and browser pop-up settings. No sign-in is needed.
-
-The connection uses a browser MessageChannel [42] between the consenting
-local window (http://127.0.0.1:48490) and its opener at the exact public
-HTTPS origin. Personal snapshots and optional local translation requests
-pass between these tabs, not through Render. Other visitors cannot see
-them. Local and public map corrections and language choices remain separate.
-
-For a public Render deployment, select render-public.yaml as the Blueprint
-path [36]. For personal hosting use render.yaml, username newsfeed and
-the generated NEWSFEED_PASSWORD in the service's Environment settings.
-Do not share that password or publish the personal feed. Both Blueprints
-run tests before starting. Each free service can take about a minute to
-wake after 15 minutes of inactivity; active services share the workspace's
-monthly free hours [37]. The
-browser's language choice and location corrections are specific to the
-site address; a hosted copy does not import them from localhost.
+Open https://newsfeed-world.onrender.com/ for the map and headlines.
+No account, password or installation is required. The directory is in
+section 3 and the collection method is in section 4. Historical tests
+of earlier prototypes are not measurements of the current site.
 
   Language    Choose a language by its own name in the header. English is
               the default. The browser remembers the choice on this device
               when local storage is available. To return, choose English.
               If a saved language is no longer offered, the reader opens
               in English. Choose any of the 12 options to save a new choice.
-              No extra translation click is needed with the installed
-              model. "On this page" tracks the displayed headlines; "Full
+              "On this page" tracks the displayed headlines; "Full
               feed" includes the background work. If translation times out,
-              choose Retry above the reports. Expand Original under any
+              choose Retry or review a MyMemory request (11.3). Expand Original under any
               translated headline to compare the source text.
   World map   Select an orange marker to filter reports and zoom. A number
               counts reports in the marker, not incidents. A dot is one.
@@ -106,9 +58,8 @@ site address; a hosted copy does not import them from localhost.
               decimal degrees. Select a result, mark unplaced, or restore
               the automatic match. Changes are keyed by article URL in this
               browser's local storage; they are not sent to a map provider.
-  Sources     Each edition shows which feeds returned reports,
-              their routes and any errors. Select a source name to read
-              its reports. Website and feed links open independently.
+  Sources     Check current report counts or select a source name to
+              see its reports. Publisher links work even at zero matches.
 
 2. What counts as a top site?
 -----------------------------
@@ -129,11 +80,11 @@ and South America, the Caribbean and Oceania, including Pacific islands.
 English editions and regional reporting still leave substantial language,
 access and local-news gaps. Some feeds mix languages and subject areas.
 
-3. Shared directory
+3. Source directory
 -------------------
 The first entry is Associated Press (AP News). Each domain below corresponds
-to a named entry in sources.mjs. That registry supplies the personal feed
-links and the names, domains and ordering for both editions.
+to a named entry in sources.mjs. Directory membership does not imply
+that a publisher appears in every sample.
 
   Global benchmark, AP first
    1. apnews.com                   2. bbc.com
@@ -191,63 +142,31 @@ links and the names, domains and ordering for both editions.
 
 4. Collection, rights and freshness
 ------------------------------------
-The local server listens on loopback only. On Render it binds to the
-platform port [38]. Each instance selects one collection at startup.
-The /healthz probe reports status and Git revision, not headlines.
-
-Public edition. With RENDER=true and NEWSFEED_EDITION=public, the server
-uses the GDELT Project (https://www.gdeltproject.org/) open datasets [39].
+The service uses render-public.yaml [36] and binds to Render's port [38].
+It runs tests before deployment. A free service can take about a minute
+to wake [37]. The /healthz probe reports status and Git revision.
+The server uses the GDELT Project (https://www.gdeltproject.org/) open datasets [39].
 It reads the title and URL tables of contents, not article bodies, images
 or n-grams [40,41]. It selects English records by URL hostname, matching
-the directory's domains or subdomains, plus BBC's bbc.co.uk and ABC's
-abcnews.go.com. It removes tracking parameters and keeps the newest
+the directory's domains or subdomains, plus bbc.co.uk, abcnews.go.com
+and dailymail.co.uk. It removes tracking parameters and keeps the newest
 observation per URL. Dates are index times, not verified publication times.
 Locations are inferred from the headline alone.
 
-The public sample covers 24 hours. It takes the first and second minute
+For the most recent day the reader takes the first and second minute
 after each quarter hour, the two main batches observed in testing, allowing
-five minutes for publication [40]. It reads four files at a time, reuses
+five minutes for publication [40]. For the previous six days it takes
+one file every three hours at 00:01, 03:01, etc. UTC. The 48 older files
+supplement the 192 recent checks. The sample is not a uniform time series.
+The server checks for updates every 30 minutes while in use and retries
+after five minutes on error. It reads four files at a time, reuses
 completed batches, expires old batches, and reports partial request errors.
 GDELT does not create a file for every minute. It may miss entire outlets
 or publish late. Zero matches does not mean the publisher has no news.
 The Sources count is the directory size, not a claim of 100 active feeds.
-This replaces the earlier seven-outlet public selection. The public server
-never fetches the personal RSS endpoints. The private browser connection
-above is the only way to use the local snapshot on that page.
-
-Personal edition. This is the default on Render and requires a strong
-password before startup. The reader, its assets and APIs require sign-in.
-Neither an HTTP parameter nor a missing password selects the public mode.
-The personal reader uses 74 configured feed URLs outside
-Google News, including an independent Drudge link feed [4]. Google News
-supplies 25 site-filtered searches and its general English-language feed.
-The searches request a seven-day window, not an archive. They check the
-returned source domain before attributing an item to the requested site.
-The general feed credits the original publisher when provided. AP results
-come from the personal reader feed [5], not a licensed AP wire connection.
-AP documents a separate API for subscribers [6].
-
-The copyright notice in Google's feed restricts it to personal, non-commercial
-feed readers [5]. Do not publish this collection as a public news service.
-Before redistribution, replace restricted feeds with authorized alternatives
-and check each publisher's terms. Following an article sends the reader to
-the external site or feed redirect. The app does not download article pages,
-remove paywalls, mirror photos or offer a full-text archive.
-
-The parser accepts RSS, RDF-style RSS and Atom entries [7,8]. It keeps the
-headline, web URL, source, available time, location and similarity group.
-It removes common tracking parameters and collapses repeated URLs within
-one feed. Reports sort newest first. Undated items are available under All
-available but not in bounded time windows. The list retains all usable links
-in the current feed snapshots; each provider determines which items it sends.
-
-While the reader is open, checks recur thirty minutes after a completed pass.
-Concurrent tabs share one in-memory refresh. Up to six direct feeds run at
-once. Google News requests run sequentially with a pause. Each request has
-a 12-second timeout and a 5 MiB response limit. An error in one source does
-not remove all the others. A failed refresh can retain that source's previous
-results, marked Cached, for up to one day since success. A successful refresh
-replaces the snapshot. Restarting the server discards its feed cache.
+Newsfeed does not republish publisher feeds. Access to an RSS or Atom
+endpoint [4,7,8] does not grant redistribution rights. Google News RSS
+is restricted to personal use [5]; AP offers a separate licensed API [6].
 
 5. From a report to a possible event
 ------------------------------------
@@ -273,14 +192,10 @@ on an election in another. Assigning every story to its publisher's office
 would create a convincing but incorrect map. Newsfeed instead uses:
 
   1. A reader's explicit placement or decision to leave a report unplaced.
-  2. Valid GeoRSS point or paired geographic coordinates from the feed [11].
-  3. A headline place match. Names with cues such as "in" and "near" take
+  2. A headline place match. Names with cues such as "in" and "near" take
      precedence. A named country can disambiguate a city. "London, UK"
      is distinguishable from London in Canada; "in London" alone is not.
-  4. If there is no headline match, a spatial cue in the first 300 characters
-     of a non-Google feed summary can supply a candidate. The summary itself
-     is not returned to the browser.
-  5. Otherwise, Unplaced. Equally strong competing locations are not resolved
+  3. Otherwise, Unplaced. Equally strong competing locations are not resolved
      by simply choosing the first. A reader can add a location later.
 
 The local dictionary uses GeoNames-derived cities of at least 100,000 people
@@ -302,7 +217,12 @@ the reader's searches.
 
 7. Measured results and limitations
 ------------------------------------
-Local refresh completed 2026-12-14 02:39:48 UTC (13 December, Eastern time).
+On 14 December 2026 a GDELT check completed 240 requests without errors.
+The most recent day covered 55 publishers. The full window covered 58
+publishers, with 1,367 mapped reports among 5,593 distinct links. These
+are point-in-time counts. The index does not supply GeoRSS points [11].
+
+Historical RSS benchmark (retired prototype), 2026-12-14 02:39:48 UTC.
 These counts describe one observation, not a guarantee or a bundled dataset.
 
   Benchmark domains represented                 50 / 50
@@ -325,7 +245,7 @@ check. Other sources may change or rate-limit independently.
 Validation compared the registry against all domains in [2], checked every
 returned link's scheme and each point's coordinate range, and checked all
 1,631 polygon rings for false date-line connections. These checks did not
-open every article. Six automated tests cover attribution, feed formats,
+open every article. Six automated tests covered attribution, feed formats,
 deduplication, location uncertainty, grouping and failed refreshes. Chrome
 desktop and simulated touch runs exercised both directions of the map/list
 link, AP and time filters, pagination, empty searches, manual coordinates,
@@ -342,7 +262,7 @@ separately. Never infer event frequency from raw marker totals.
 ---------------------------------------------
 The original source criterion is English-language reporting. The reader's
 language is a separate choice. A reader in Dhaka can use Bengali to
-explore the same AP links and map as an English-speaking reader in Toronto.
+explore the same links and map as an English-speaking reader in Toronto.
 Changing the interface does not add local newspapers to the registry.
 
 The 12 choices are an editorial shortlist for a global news reader, not a
@@ -389,7 +309,7 @@ The menu sorts by local name, not by the selection order shown here.
 
 10. Reading direction, search and localization
 ----------------------------------------------
-The reader ships 61 interface messages per locale, including instructions,
+The reader ships 58 interface messages per locale, including instructions,
 map controls, status labels, errors and the external-translation disclosure.
 Selection does not require a translation service. The document language
 changes with the selection [20]. Arabic and Urdu use a right-to-left
@@ -398,7 +318,7 @@ languages must never reverse east and west. Original English headlines
 carry a separate language declaration. Search fields adapt to typed text.
 
 Browser internationalization functions format numbers, times, durations,
-language names and country labels [22]. The local Node server supplies
+language names and country labels [22]. The Node server supplies
 supplemental country names, menu names, time windows and relative times
 when the browser lacks a locale. Numeric formats and some dates may still
 follow the browser default. Fonts depend on installed script support.
@@ -417,12 +337,9 @@ The same search in English can be useful for checking pending reports.
 -------------------------------------------------
 11.1 What happens when a reader changes language
 
-The earlier version changed the controls first and waited for a second
-action to translate nearby cards. This left unscrolled headlines, related
-reports and the location editor in English. Now the selection itself starts
-translation. English uses the original feed directly. Each of the other 11
-languages has a local translation target. A restored preference also starts
-translation when reports arrive.
+English uses the original feed directly. Each of the other 11 languages
+starts a browser translation attempt when reports arrive, including
+when the reader restores a saved language preference.
 
 Only the selected target is computed. "All" means every distinct headline
 in the current collection, including those outside the active filter or
@@ -432,8 +349,7 @@ gives those titles priority. Batch one takes up to four titles to shorten
 the wait for the first results. Later batches take up to 16. A batch of
 displayed headlines stops at the page boundary instead of waiting for
 off-screen titles to finish with it. One batch is in flight per tab.
-Browser translation is sequential [23]; the local model can process a
-batch together [34]. The reader remains usable throughout.
+Browser translation is sequential [23]. The reader remains usable throughout.
 
 The page and full-feed counters track completed attempts / distinct
 headlines, including any separately marked unavailable. The bar tracks
@@ -448,70 +364,34 @@ identical in both languages. Retry is available for a failed page title
 without waiting for the rest of the feed.
 
 New reports enter the queue on refresh. Changing language abandons the old
-queue and discards late responses. A local batch already computing may
-finish, but cannot change the new layout. Selecting English restores the
+queue and discards late responses. Selecting English restores the
 originals immediately. The page keeps translations in memory by language
-and original text. The local server also reuses up to 30,000 successful
-model results across tabs and reloads; restarting it clears that cache.
+and original text until the page is reloaded.
 
-11.2 Why use two local translation paths?
+11.2 Browser support and timeouts
 
 In a fresh Chrome profile, 10 of the 11 selected English-to-target pairs
-were downloadable. Urdu required the local model in that environment.
-Browser support is not universal [23,28]. The reader uses a ready browser
-translator when possible. A pack that still needs downloading does not
-block an installed local model. On a browser-only installation, a down
+were downloadable. Urdu was unavailable in that environment.
+Browser support is not universal [23,28,29]. A down
 arrow indicates a model download; the browser may require a fresh click
 after a reload [28]. Network, storage and device policies also apply.
 
 Newsfeed waits up to three seconds for the browser availability check,
 ten seconds to open an installed translator and ten seconds per browser
 translation. A required browser pack download gets up to two minutes.
-If the browser stalls, the installed local model takes over. A local
-request, including reading its response, has a 30-second deadline. If
-neither route can finish, the reader stops showing pending messages,
+If the browser stalls, the reader stops showing pending messages,
 keeps the originals and offers Retry. Retrying keeps successful results
 and puts the displayed headlines first. These are application limits,
 not performance guarantees or deadlines imposed by the browser.
 
-The second path uses NLLB-200 distilled 600M [30,31], a multilingual
-sentence translation model. Newsfeed uses the INT8 conversion by mijuanlo
-[32], SentencePiece tokenization [33] and CTranslate2 CPU inference [34].
-Setup checks the SHA-256 digests of four data files from one fixed revision.
-The model is loaded on demand in one local worker, uses two inference
-threads and is released after 60 seconds idle. Allow memory beyond the
-633,370,400 bytes of model files. A large feed can take many minutes,
-particularly on a shared CPU. Translation is progressive, not instant.
-
-Each headline is treated as a separate English sentence (eng_Latn). The
-target is an explicit language and script, e.g. zho_Hans for Simplified
-Chinese, arb_Arab for Arabic and urd_Arab for Urdu. This is not coverage
-of every regional variety. The local path declines inputs over 512 tokens
-rather than silently clipping them
-and requires a complete end-of-sentence prediction. If the browser returns
-an unchanged headline, hits its input limit or fails, the installed model
-can retry locally [29]. Neither engine is a language or fact checker.
-
-Meta describes NLLB-200 as a research model, not a production deployment
-or certified translator [31]. The weights and quantized conversion are
-CC BY-NC 4.0 [32,35]. This model is for the local, non-commercial research
-reader only. Neither Render edition deploys it. These terms do not grant
-rights to publisher text.
-
 11.3 Privacy and checking a translation
 
-On a local installation the browser uses its own model or posts titles
-and the target code to /api/translate on the loopback reader. On Render
-the server-side model is disabled: automatic translation uses the browser
-if supported, or the user's local reader when connected. The 12 interface languages still work
-without a translation engine. Only current feed titles are eligible for
-local inference. Model installation and browser pack downloads require
-network access, as do
-feed updates. No language change sends headlines to a translation website.
-
-  Optional external service. If automatic translation is unavailable, a
-  MyMemory button on an individual report asks for
-  confirmation before sending that headline. Cancel to send nothing.
+  Optional external service. Language selection never sends headlines
+  to MyMemory. If automatic translation is unavailable, use the button
+  on one report or the one above the list for up to 30 displayed titles.
+  Review the exact titles before confirming. Cancel to send nothing.
+  Requests run one headline at a time and stop on service errors.
+  Newly loaded titles require another confirmation.
   MyMemory retains submitted text long term and can involve translation
   partners [26]. Use the original or on-device option if this is not
   acceptable. Requests contain the original headline and language pair
@@ -520,7 +400,7 @@ feed updates. No language change sends headlines to a translation website.
   referrer. It does not include article bodies, search terms, stored
   corrections or publisher URLs as additional fields. The specification
   limits input to 500 UTF-8 bytes per request [24]; the published anonymous
-  allowance is 5,000 characters per day [25]. A failed local translation
+  allowance is 5,000 characters per day [25]. A failed browser translation
   never authorizes an external one. Support and quotas can change.
 
 The external route is unsuitable for automatically translating the feed.
@@ -561,7 +441,9 @@ negation and quotations with the original before relying on a translation.
 
 12. Multilingual verification and limits
 ----------------------------------------
-The current edition was checked in Chrome at 320 and 1,440 CSS pixels
+The following historical tests used a research prototype with a local
+NLLB-200 model [30-35]. That model is not part of the online service.
+The prototype was checked in Chrome at 320 and 1,440 CSS pixels
 with controlled headline responses. All 12 choices switched the interface,
 reading direction and headline language as expected. A retired preference
 opened in English, a retained preference survived reload, and saved map
@@ -743,9 +625,5 @@ References and data credits
      https://blog.gdeltproject.org/using-the-new-web-ngrams-dataset-to-find-relevant-coverage/
 [41] GDELT Project. Data and tools, interim alternative to search APIs.
      https://blog.gdeltproject.org/data-tools/
-[42] MDN. Channel Messaging and exact window origins.
-     https://developer.mozilla.org/en-US/docs/Web/API/Channel_Messaging_API
-     https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage
-
 Typography: DM Sans and Source Serif 4 via Fontsource (SIL Open Font License).
 See package-lock.json and installed packages for exact versions and licenses.

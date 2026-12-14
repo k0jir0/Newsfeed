@@ -88,34 +88,6 @@ export async function withTranslationTimeout(signal, ms, request) {
   }
 }
 
-export async function requestTranslation(language, titles, signal) {
-  const res = await fetch("/api/translate", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ language, titles }), signal
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
-}
-
-function local(batch, job) {
-  return withTranslationTimeout(job.controller.signal, 30000, signal => {
-    const port = job.data.translationPort;
-    if (!port) return requestTranslation(job.code, batch, signal);
-    return new Promise((resolve, reject) => {
-      const { port1, port2 } = new MessageChannel();
-      const close = () => port1.close();
-      signal.addEventListener("abort", close, { once: true });
-      port1.onmessage = ({ data }) => {
-        signal.removeEventListener("abort", close);
-        close();
-        if (data.error) reject(new Error(data.error));
-        else resolve(data.result);
-      };
-      port.postMessage({ language: job.code, titles: batch }, [port2]);
-    });
-  });
-}
-
 async function online(title, code, signal) {
   if (new TextEncoder().encode(title).length > 500) throw new Error("500 B");
   const url = new URL("https://api.mymemory.translated.net/get");
@@ -131,26 +103,61 @@ async function online(title, code, signal) {
   return body.responseData?.translatedText;
 }
 
-async function translateOne(title) {
-  if (!confirm(`${t.consent}\n\n${title}`)) return;
-  const job = active;
+async function translateOne(job, title) {
   job.manual.add(title);
   publish(job, [title]);
   try {
     const result = await online(title, job.code, job.controller.signal);
     if (job !== active) return;
-    if (!usable(result, title)) throw new Error(t.unavailable);
+    if (!usable(result, title)) {
+      job.errors.set(title, `${t.machine}: ${t.unavailable}`);
+      return true;
+    }
     job.queue.cache.set(title, result.trim());
     job.queue.pending.delete(title);
     job.queue.failed.delete(title);
     job.errors.delete(title);
+    return true;
   } catch (error) {
     if (job !== active) return;
     console.warn("Headline translation failed", error);
     job.errors.set(title, `${t.error}: ${error.message}`);
+    return false;
   } finally {
     job.manual.delete(title);
     if (job === active) publish(job, [title]);
+  }
+}
+
+export function fallbackTitles(queue, unavailable) {
+  const titles = [];
+  let remaining = 5000;
+  for (const title of queue.page) {
+    if (!queue.failed.has(title) && !(unavailable && queue.pending.has(title))) continue;
+    if (new TextEncoder().encode(title).length > 500 || title.length > remaining) continue;
+    titles.push(title);
+    remaining -= title.length;
+    if (titles.length === 30) break;
+  }
+  return titles;
+}
+
+async function translatePage(job, titles) {
+  if (!confirm(`${t.pageConsent}\n\n${titles.join("\n")}`)) return;
+  job.sending = true;
+  job.pageError = "";
+  try {
+    for (const title of titles) {
+      if (job !== active || !job.queue.page.has(title)) break;
+      if (job.manual.has(title) || job.queue.cache.has(title)) continue;
+      if (!await translateOne(job, title)) {
+        job.pageError = job.errors.get(title);
+        break;
+      }
+    }
+  } finally {
+    job.sending = false;
+    publish(job);
   }
 }
 
@@ -177,7 +184,9 @@ function paint(node) {
   } else if (active.error || active.queue.failed.has(title)) {
     const button = document.createElement("button");
     button.textContent = `${t.translate} · MyMemory`;
-    button.onclick = () => translateOne(title);
+    button.onclick = () => {
+      if (confirm(`${t.consent}\n\n${title}`)) void translateOne(active, title);
+    };
     note.replaceChildren(active.errors.get(title) ?? `${t.machine}: ${t.unavailable}`, button);
   } else {
     note.textContent = `${t.original} · ${t.machine}…`;
@@ -219,11 +228,17 @@ function publish(job, changed) {
   const status = document.querySelector("#translationStatus");
   const progress = document.querySelector("#translationProgress");
   const retry = document.querySelector("#translate");
+  const fallback = document.querySelector("#translatePage");
+  const titles = job.error || pageFailed ? fallbackTitles(job.queue, job.error) : [];
+  fallback.hidden = !titles.length;
+  fallback.disabled = job.sending || job.manual.size > 0;
+  fallback.textContent = `${t.translate} · MyMemory (${count(titles.length)})`;
+  fallback.onclick = () => translatePage(job, titles);
   progress.hidden = !remaining || Boolean(job.error);
   progress.max = page.size || total || 1;
   progress.value = (page.size || total) - remaining;
   progress.setAttribute("aria-label", `${t.translate} · ${page.size ? t.onPage : t.fullFeed}`);
-  retry.hidden = !job.error && !pageFailed && (pending.size > 0 || !failed.size);
+  retry.hidden = !globalThis.Translator || !(pageFailed || (job.error && remaining) || (!pending.size && failed.size));
   retry.textContent = job.error?.name === "NotAllowedError" ? `${t.translate} ↓` : t.retry;
   retry.onclick = () => configureTranslation(job.data, job.onChange, true);
   status.textContent = [
@@ -231,7 +246,8 @@ function publish(job, changed) {
     page.size && `${t.onPage}: ${count(page.size - pagePending)}/${count(page.size)}`,
     total > page.size && `${t.fullFeed}: ${count(total - pending.size)}/${count(total)}`,
     job.engine,
-    job.error ? `${t.unavailable} (${job.error.message})` : failed.size ? `${t.unavailable}: ${count(failed.size)}` : ""
+    job.pageError || (job.error && remaining ? `${t.unavailable} (${job.error.message})` :
+      failed.size ? `${t.unavailable}: ${count(failed.size)}` : "")
   ].filter(Boolean).join(" · ");
   if (!changed) return;
   const affected = new Set(changed);
@@ -245,7 +261,7 @@ async function browserEngine(job) {
   const pair = { sourceLanguage: "en", targetLanguage: { "zh-Hans": "zh", nb: "no" }[job.code] ?? job.code };
   const support = await withTranslationTimeout(job.controller.signal, 3000, () => Translator.availability(pair));
   const downloading = support === "downloadable" || support === "downloading";
-  if (job !== active || (support !== "available" && (!downloading || job.data.localTranslation))) return;
+  if (job !== active || (support !== "available" && !downloading)) return;
   job.engine = `Translator API${downloading ? " ↓" : ""}`;
   publish(job);
   return withTranslationTimeout(job.controller.signal, downloading ? 120000 : 10000, async signal => {
@@ -264,25 +280,7 @@ async function browserEngine(job) {
   });
 }
 
-async function chooseEngine(job) {
-  const signal = job.controller.signal;
-  if (globalThis.Translator) {
-    try {
-      job.native = await browserEngine(job);
-    } catch (error) {
-      if (!job.data.localTranslation || signal.aborted) throw error;
-      console.warn("Using the local model instead of the browser translator", error);
-    }
-  }
-  if (signal.aborted) return job.native?.destroy();
-  if (!job.native && !job.data.localTranslation) {
-    throw new Error(job.data.hosted ? "Translator API" : "npm run setup-translation");
-  }
-  job.engine = job.native ? "Translator API" : "NLLB-200";
-}
-
 async function translateBatch(job, batch) {
-  if (!job.native) return local(batch, job);
   const signal = job.controller.signal;
   const results = Array(batch.length).fill(null);
   for (const [i, title] of batch.entries()) {
@@ -290,36 +288,26 @@ async function translateBatch(job, batch) {
     try {
       results[i] = await withTranslationTimeout(signal, 10000, bounded => job.native.translate(title, { signal: bounded }));
     } catch (error) {
-      if (signal.aborted) throw error;
-      if (error.name === "QuotaExceededError") continue;
-      if (!job.data.localTranslation) throw error;
-      console.warn("Continuing headline translation with the local model", error);
-      job.native.destroy();
-      job.native = null;
-      job.engine = "NLLB-200";
-      break;
+      if (signal.aborted || error.name !== "QuotaExceededError") throw error;
     }
+    return results;
   }
-  const missing = batch.filter((title, i) => !usable(results[i], title));
-  if (!job.data.localTranslation || !missing.length) return results;
-  if (job.native) job.engine = "Translator API + NLLB-200";
-  publish(job);
-  const replacements = await local(missing, job);
-  let next = 0;
-  return results.map((text, i) => usable(text, batch[i]) ? text : replacements[next++]);
 }
 
 async function run(job) {
   if (job.busy || job.error || !job.queue.pending.size) return;
   job.busy = true;
   try {
-    if (!job.engine) await chooseEngine(job);
+    if (!job.native && globalThis.Translator) job.native = await browserEngine(job);
     if (job !== active) return;
+    if (!job.native) throw new Error("Translator API");
+    job.engine = "Translator API";
     publish(job);
     await job.queue.drain(batch => translateBatch(job, batch), job.controller.signal, changed => publish(job, changed));
   } catch (error) {
     if (job !== active) return;
-    console.error("Automatic translation unavailable", error);
+    console.warn("Automatic translation unavailable", error);
+    job.engine = "";
     job.error = error;
     publish(job, [...job.queue.pending]);
   } finally {

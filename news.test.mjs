@@ -1,45 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { catalogs } from "./catalog.js";
 import { age, count, duration, label, rtl, selectLanguage, t } from "./i18n.js";
-import { HeadlineQueue, withTranslationTimeout } from "./translator.js";
-import { targets } from "./local-translator.mjs";
-import { groupReports, parseFeed } from "./feeds.mjs";
+import { fallbackTitles, HeadlineQueue, withTranslationTimeout } from "./translator.js";
+import { groupReports } from "./feeds.mjs";
 import { locate, findPlaces } from "./places.mjs";
-import { createReader, refreshInterval } from "./reader.mjs";
-import { createPublicReader, parseIndex } from "./public-reader.mjs";
+import { createPublicReader, parseIndex, refreshInterval } from "./public-reader.mjs";
 import { sources } from "./sources.mjs";
 
-const direct = { domain: "example.org", indexed: false };
-const rss = items => `<rss><channel>${items}</channel></rss>`;
-
-test("the default personal Render deployment refuses to start without a reader password", () => {
-  const result = spawnSync(process.execPath, ["server.mjs"], {
-    cwd: import.meta.dirname, encoding: "utf8", timeout: 15000, windowsHide: true,
-    env: { ...process.env, RENDER: "true", PORT: "0", NEWSFEED_EDITION: "", NEWSFEED_PASSWORD: "" }
-  });
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /NEWSFEED_PASSWORD/);
-});
-
-async function hostedReader(context, edition, password) {
+async function hostedReader(context) {
   const child = spawn(process.execPath, ["--input-type=module", "--eval", `
     import { gzipSync } from "node:zlib";
     const article = gzipSync(JSON.stringify({lang:"en", title:"Update in Toronto",
       url:"https://apnews.com/report", date:new Date().toISOString()}));
     globalThis.fetch = async feed => {
       if (new URL(feed).hostname === "data.gdeltproject.org") return new Response(article);
-      if (process.env.NEWSFEED_EDITION === "public") throw new Error("Unexpected personal feed");
-      return new Response("<rss><channel></channel></rss>");
+      throw new Error("Unexpected feed");
     };
     await import("./server.mjs");
   `], {
     cwd: import.meta.dirname, windowsHide: true, stdio: ["ignore", "pipe", "inherit"],
-    env: { ...process.env, RENDER: "true", PORT: "0", NEWSFEED_EDITION: edition, NEWSFEED_PASSWORD: password }
+    env: { ...process.env, RENDER: "true", PORT: "0" }
   });
   context.after(() => child.kill());
   const lines = createInterface({ input: child.stdout });
@@ -48,28 +32,11 @@ async function hostedReader(context, edition, password) {
   return `http://127.0.0.1:${new URL(ready.split(" ")[1]).port}`;
 }
 
-test("the personal Render reader still protects the full collection", { timeout: 20000 }, async context => {
-  const password = randomBytes(32).toString("base64url");
-  const base = await hostedReader(context, "", password);
-  const auth = value => ({ Authorization: `Basic ${Buffer.from(`newsfeed:${value}`).toString("base64")}` });
-  const health = await fetch(`${base}/healthz`);
-  assert.equal((await health.json()).status, "ok");
-  for (const path of ["/", "/app.js", "/api/news", "/api/news?edition=public", "/world.json"]) {
-    const response = await fetch(base + path);
-    assert.equal(response.status, 401);
-    assert.match(response.headers.get("www-authenticate"), /^Basic /);
-  }
-  assert.equal((await fetch(base, { headers: auth(password.slice(1) + "!") })).status, 401);
-  const headers = auth(password);
-  assert.equal((await fetch(base, { headers })).status, 200);
-  const data = await (await fetch(`${base}/api/news`, { headers })).json();
-  assert.equal(data.publicEdition, false);
-  assert.deepEqual(data.status.map(s => s.domain), sources.map(s => s.domain));
-  assert.equal((await fetch(`${base}/api/translate`, { method: "POST", headers })).status, 403);
-});
-
 test("public Render visitors can use the reader but cannot select personal feeds", { timeout: 20000 }, async context => {
-  const base = await hostedReader(context, "public", "");
+  const base = await hostedReader(context);
+  const page = await (await fetch(base)).text();
+  assert.doesNotMatch(page, /id="(?:connect|edition)"|127\.0\.0\.1/);
+  assert.match(page, /id="translatePage"/);
   for (const path of ["/", "/app.js", "/world.json", "/api/locale?lang=fr", "/api/news"]) {
     const response = await fetch(base + path);
     assert.equal(response.status, 200, path);
@@ -77,14 +44,14 @@ test("public Render visitors can use the reader but cannot select personal feeds
     await response.body.cancel();
   }
   const data = await (await fetch(`${base}/api/news?edition=personal`)).json();
-  assert.equal(data.publicEdition, true);
-  assert.equal(data.localTranslation, false);
+  assert.equal(data.status.length, 100);
+  assert.equal(data.status[0].domain, "apnews.com");
   const directory = ({ name, domain, benchmark }) => ({ name, domain, benchmark });
   assert.deepEqual(data.status.map(directory), sources.map(directory));
   assert.ok(data.status.every(s => !s.feed && !s.indexed));
   assert.deepEqual(data.reports.map(r => r.source), ["apnews.com"]);
   assert.equal(data.reports[0].place.name, "Toronto");
-  assert.equal((await fetch(`${base}/api/translate`, { method: "POST" })).status, 403);
+  assert.equal((await fetch(`${base}/api/translate`, { method: "POST" })).status, 405);
 });
 
 test("public index uses original publisher identities and keeps only English link metadata", () => {
@@ -115,9 +82,40 @@ test("public updates share work, deduplicate across batches and expire old cover
   await reader.refresh();
   assert.ok(requests > initial && requests < initial * 2);
   assert.equal(reader.data().status.find(s => s.domain === "bbc.com").count, 2);
-  now += 86400000;
+  now += 7 * 86400000;
   await reader.refresh();
   assert.deepEqual(reader.data().reports.map(r => r.url), ["https://bbc.com/new"]);
+});
+
+test("sparse older samples restore publishers without replaying the full week", async () => {
+  const now = Date.UTC(2026, 2, 3, 12, 10);
+  const day = 86400000;
+  const requests = [];
+  const reader = createPublicReader(async stamp => {
+    requests.push(stamp);
+    if (stamp > now - day) return null;
+    return [{ source: "pbs.org", title: "Earlier report", time: stamp, url: "https://pbs.org/report" }];
+  }, () => now);
+  await reader.refresh();
+  assert.equal(requests.filter(t => t < now - day).length, 48);
+  assert.ok(requests.every(t => t > now - 7 * day));
+  assert.equal(reader.data().status.find(s => s.domain === "pbs.org").count, 1);
+  assert.ok(reader.data().reports[0].time < now - day);
+});
+
+test("external translation offers only untranslated displayed titles within request limits", () => {
+  const queue = new HeadlineQueue(new Map([["cached", "done"]]));
+  const shown = ["cached", "é".repeat(251), ...Array.from({ length: 35 }, (_, i) => `Title ${i}`)];
+  queue.replace([...shown, "off screen"].map(title => ({ title })));
+  queue.setPage(shown);
+  assert.deepEqual(fallbackTitles(queue, false), []);
+  assert.deepEqual(fallbackTitles(queue, true), shown.slice(2, 32));
+  queue.failed.add("Title 3");
+  assert.deepEqual(fallbackTitles(queue, false), ["Title 3"]);
+  const long = shown.slice(2).map(title => title.padEnd(500));
+  queue.replace(long.map(title => ({ title })));
+  queue.setPage(long);
+  assert.equal(fallbackTitles(queue, true).length, 10);
 });
 
 test("every documented locale has the same complete interface and can format reader data", () => {
@@ -125,13 +123,13 @@ test("every documented locale has the same complete interface and can format rea
   const documented = [...paper.matchAll(/^  ([a-z]{2,3}(?:-Han[st])?) +\|/gm)].map(match => match[1]);
   assert.equal(documented.length, 12);
   assert.deepEqual(documented.sort(), [...catalogs.keys()].sort());
-  assert.deepEqual([...targets.keys()].sort(), documented.filter(code => code !== "en"));
   const keys = Object.keys(catalogs.get("en"));
   for (const code of documented) {
     selectLanguage(code);
     assert.deepEqual(Object.keys(t), keys);
     assert.ok(Object.values(t).every(value => value.trim()));
     assert.ok(t.consent.includes("MyMemory"));
+    assert.ok(t.pageConsent.includes("MyMemory"));
     assert.equal(age(null), t.undated);
     assert.notEqual(duration(6), duration(168));
     assert.equal(rtl(code), ["ar", "ur"].includes(code));
@@ -242,48 +240,6 @@ test("localized country matches retain the original geographic identity across l
   assert.equal(label(canada), "Canada");
 });
 
-test("personal AP results keep the actual result URL and reject wrong origins", () => {
-  const item = domain => `<item>
-    <source url="https://${domain}">AP News</source>
-    <title>Rain &amp; snow in Boston - AP News</title>
-    <link>https://news.google.com/rss/articles/${domain}?v=1&amp;lang=en</link>
-    <pubDate>Tue, 03 Mar 2026 14:00:00 GMT</pubDate>
-  </item>`;
-  const rows = parseFeed(rss(item("apnews.com") + item("notapnews.com")), sources[0]);
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].url, "https://news.google.com/rss/articles/apnews.com?v=1&lang=en");
-  assert.equal(rows[0].title, "Rain & snow in Boston");
-  assert.equal(rows[0].place.code, "US");
-  assert.equal(rows[0].time, Date.UTC(2026, 2, 3, 14));
-});
-
-test("RSS deduplicates tracking links, ignores unsafe schemes and prefers feed coordinates", () => {
-  const item = link => `<item><title><![CDATA[Update in Toronto]]></title>
-    <link>${link}</link><georss:point>48.7 -75.1</georss:point></item>`;
-  const rows = parseFeed(rss(item("https://example.org/a?utm_source=rss") +
-    item("https://example.org/a") + item("javascript:alert(1)")), direct);
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].place.lat, 48.7);
-  assert.equal(rows[0].place.lon, -75.1);
-  assert.equal(rows[0].time, null);
-  assert.throws(() => parseFeed("<html>temporary error</html>", direct), /Not an RSS/);
-});
-
-test("Atom alternate links and RDF feeds support dated articles without storing the summary", () => {
-  const [item] = parseFeed(`<feed><entry><title>Concert begins</title>
-    <link rel="self" href="https://example.org/api"/><link href="https://example.org/concert"/>
-    <published>2026-03-03T14:00:00Z</published><summary>Festival opens in Tokyo.</summary>
-    <georss:point>99 190</georss:point></entry></feed>`, direct);
-  assert.equal(item.url, "https://example.org/concert");
-  assert.equal(item.place.name, "Tokyo");
-  assert.equal(item.place.basis, "summary");
-  assert.equal(item.summary, undefined);
-  const [rdf] = parseFeed(`<rdf:RDF><item><title>Concert begins</title>
-    <link>https://example.org/concert</link><dc:date>2026-03-03T14:00:00Z</dc:date></item></rdf:RDF>`, direct);
-  assert.equal(rdf.time, item.time);
-  assert.equal(rdf.place, null);
-});
-
 test("locations distinguish cities, countries, ambiguous mentions and explicit reader choices", () => {
   assert.equal(locate("Canada and Japan sign agreement in Paris, France").name, "Paris");
   assert.equal(locate("Snow in Montreal").code, "CA");
@@ -304,25 +260,4 @@ test("similar reports remain readable and cannot link conflicting locations or r
   assert.equal(rows[0].group, rows[1].group);
   assert.notEqual(rows[0].group, rows[2].group);
   assert.notEqual(rows[0].group, rows[3].group);
-});
-
-test("refresh coalesces concurrent requests, reports partial failures and expires stale results", async () => {
-  let time = 100000000;
-  let requests = 0;
-  const reader = createReader([direct, { domain: "empty.org" }], async source => {
-    requests++;
-    if (source !== direct || requests > 2) throw new Error("Unavailable");
-    return [{ title: "A new story" }];
-  }, () => time);
-  await Promise.all([reader.refresh(), reader.refresh()]);
-  await reader.refresh();
-  assert.equal(requests, 2);
-  assert.equal(reader.data().status[1].error, "Unavailable");
-  time += refreshInterval;
-  await reader.refresh();
-  assert.equal(reader.data().reports.length, 1);
-  assert.equal(reader.data().status[0].error, "Unavailable");
-  time += 86400000;
-  await reader.refresh();
-  assert.equal(reader.data().reports.length, 0);
 });

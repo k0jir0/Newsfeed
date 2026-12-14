@@ -1,6 +1,6 @@
 import { createAtlas, keyOf } from "./map.js";
 import { language, t, count, label, age, metric, setupLanguages } from "./i18n.js";
-import { attachTranslation, configureTranslation, prioritizeHeadlines, setHeadlinePage, translationOf, requestTranslation } from "./translator.js";
+import { attachTranslation, configureTranslation, prioritizeHeadlines, setHeadlinePage, translationOf } from "./translator.js";
 
 const $ = id => document.getElementById(id);
 const storageKey = "newsfeed.locations.v1";
@@ -17,11 +17,6 @@ let query = "";
 let editing;
 let searchVersion = 0;
 let searchUpdate;
-const localOrigin = "http://127.0.0.1:48490";
-const publicOrigin = "https://newsfeed-world.onrender.com";
-let companion;
-let sharePort;
-let syncTimer;
 
 function translated(titles) {
   if (!query || view === "sources" || searchUpdate) return;
@@ -95,8 +90,7 @@ function placeOf(report) {
 }
 
 function publisherOf(report) {
-  const source = sources.get(report.source);
-  return report.publisher ? `${report.publisher} · ${source.name}` : source.name;
+  return sources.get(report.source).name;
 }
 
 function choose(entries) {
@@ -125,7 +119,7 @@ function reportCard(report) {
   const line = element("div", undefined, "byline");
   const name = element("span", publisherOf(report));
   name.dir = "auto";
-  name.title = source.indexed ? "Google News RSS" : source.domain;
+  name.title = source.domain;
   const time = element("time", age(report.time));
   if (report.time) {
     time.dateTime = new Date(report.time).toISOString();
@@ -179,7 +173,7 @@ function showArticles(start = 0) {
       !data.reports.length ? `${t.sources}: ${t.unavailable}` : t.empty;
     const message = element("p", empty, "empty");
     const source = sources.get($("publisher").value);
-    if (source && data.publicEdition) message.append(" · ", link(source.name, `https://${source.domain}`));
+    if (source) message.append(" · ", link(source.name, `https://${source.domain}`));
     $("articles").append(message);
   }
 }
@@ -227,11 +221,7 @@ function directory() {
     if (site.checked) status.title = `${t.checked}: ${new Date(site.checked).toLocaleString(language)}`;
     const links = element("div");
     links.append(link(site.domain, `https://${site.domain}`));
-    if (data.publicEdition) links.append(link("GDELT Project", "https://www.gdeltproject.org/"));
-    else {
-      const route = site.indexed ? "Google News RSS" : site.domain === "drudgereport.com" ? "FeedPress RSS" : "RSS";
-      links.append(link(route, site.feed));
-    }
+    links.append(link("GDELT Project", "https://www.gdeltproject.org/"));
     const category = site.benchmark ? `${t.top} ${count(50)}` : t.international;
     row.append(element("small", category), button, status, links);
     $("sites").append(row);
@@ -379,28 +369,19 @@ $("lookup").oninput = async () => {
 };
 
 function updateStatus() {
-  const pending = data.status.filter(s => s.pending).length;
   const failed = data.status.filter(s => s.error).length;
   const loaded = data.status.filter(s => s.count && !s.error).length;
-  if (sources.size) {
-    $("edition").textContent = data.publicEdition ? t.publicEdition : t.personal;
-    $("sourceNote").hidden = false;
-    $("googleCredit").hidden = Boolean(data.publicEdition);
-    $("indexCredit").hidden = !data.publicEdition;
-    $("connect").hidden = location.origin !== publicOrigin || !(data.publicEdition || companion);
-    $("connect").textContent = companion ? t.publicEdition : t.connectLocal;
-    $("connect").title = companion ? t.publicEdition : `${t.connectLocal} · ${localOrigin}`;
-  }
+  $("sourceNote").hidden = !sources.size;
   $("siteCount").textContent = count(sources.size);
   $("health").textContent = `${metric(t.sources, loaded)}/${count(sources.size)}${failed ? ` · ${metric(t.error, failed)}` : ""}`;
   $("signal").className = data.running ? "checking" : loaded ? "ready" : "";
   const stamp = new Date(Math.max(...data.status.map(s => s.checked))).toLocaleTimeString(language, {
     hour: "2-digit", minute: "2-digit", timeZone: "UTC"
   });
-  const progress = data.progress ?? { done: sources.size - pending, total: sources.size };
+  const progress = data.progress ?? { done: 0, total: 0 };
   $("update").textContent = data.running ? `${t.checking} · ${count(progress.done)}/${count(progress.total)}` :
     loaded ? `${metric(t.sources, loaded)} · ${t.checked} ${stamp} UTC` : `${t.sources}: ${t.unavailable}`;
-  if (data.publicEdition) $("update").append(` · GDELT${data.error ? ` · ${t.error}: ${data.error}` : ""}`);
+  $("update").append(` · GDELT${data.error ? ` · ${t.error}: ${data.error}` : ""}`);
 }
 
 function display(next) {
@@ -415,102 +396,19 @@ function display(next) {
     groups.get(report.group).push(report);
   }
   updateStatus();
-  configureTranslation(data, translated, Boolean(companion && !companion.ready));
-  if (companion) companion.ready = true;
+  configureTranslation(data, translated);
   if ($("problem").dataset.network) $("problem").hidden = true;
   render(false);
 }
-
-// Only the local window can grant the initiating tab a live, in-browser channel.
-if (location.origin === localOrigin && location.hash === "#connect" && window.opener) {
-  if (confirm(`${t.shareLocal}\n${publicOrigin}`)) {
-    const channel = new MessageChannel();
-    sharePort = channel.port1;
-    sharePort.onmessage = async ({ data, ports: [reply] }) => {
-      if (!reply) return;
-      try {
-        const result = await requestTranslation(data.language, data.titles, AbortSignal.timeout(30000));
-        reply.postMessage({ result });
-      } catch (error) {
-        reply.postMessage({ error: error.message });
-      } finally {
-        reply.close();
-      }
-    };
-    window.opener.postMessage("newsfeed:connect", publicOrigin, [channel.port2]);
-    window.addEventListener("pagehide", () => {
-      sharePort.postMessage({ disconnected: true });
-      sharePort.close();
-      sharePort = null;
-    }, { once: true });
-  } else {
-    window.opener.postMessage("newsfeed:cancel", publicOrigin);
-    window.close();
-  }
-}
-
-$("connect").onclick = () => {
-  if (companion) {
-    companion.port.close();
-    location.reload();
-    return;
-  }
-  const button = $("connect");
-  const notice = $("connectionError");
-  notice.hidden = true;
-  const popup = window.open(`${localOrigin}/#connect`, "_blank");
-  button.disabled = true;
-  const timeout = setTimeout(unavailable, 30000);
-  function finish() {
-    clearTimeout(timeout);
-    window.removeEventListener("message", receive);
-    button.disabled = false;
-  }
-  function unavailable() {
-    finish();
-    notice.textContent = `${t.connectLocal}: ${t.unavailable} · ${localOrigin}`;
-    notice.hidden = false;
-  }
-  function receive(event) {
-    if (event.origin !== localOrigin || event.source !== popup) return;
-    if (event.data === "newsfeed:cancel") return finish();
-    const [port] = event.ports;
-    if (event.data !== "newsfeed:connect" || !port) return;
-    finish();
-    clearTimeout(syncTimer);
-    companion = { port, ready: false };
-    const watch = setInterval(() => { if (popup.closed) location.reload(); }, 1500);
-    port.onmessage = ({ data: next }) => {
-      if (next.disconnected) {
-        clearInterval(watch);
-        location.reload();
-      } else if (next.error) {
-        $("problem").dataset.network = "1";
-        problem(`${t.error}: ${next.error}`);
-      } else {
-        display({ ...next, translationPort: port });
-      }
-    };
-    updateStatus();
-    window.focus();
-  }
-  if (!popup) return unavailable();
-  window.addEventListener("message", receive);
-};
 
 async function sync() {
   let delay = 1500;
   try {
     const response = await fetch("/api/news");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const next = await response.json();
-    if (companion) return;
-    sharePort?.postMessage(next);
-    display(next);
+    display(await response.json());
     if (!data.running) delay = Math.max(1000, data.nextCheck - Date.now());
   } catch (error) {
-    if (companion) return;
-    sharePort?.postMessage({ error: error.message });
     $("signal").className = "";
     $("update").textContent = `${t.sources}: ${t.unavailable}`;
     $("problem").dataset.network = "1";
@@ -518,7 +416,7 @@ async function sync() {
     problem(`${t.error}: ${error.message}. ${t.retry}: ${count(30)} s.`);
     delay = 30000;
   }
-  syncTimer = setTimeout(sync, delay);
+  setTimeout(sync, delay);
 }
 
 for (const button of document.querySelectorAll("[data-view]")) button.onclick = () => changeView(button.dataset.view);

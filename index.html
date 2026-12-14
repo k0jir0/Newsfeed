@@ -40,7 +40,6 @@
         <h1 id="title">Global briefing</h1>
       </div>
       <div class="filters" id="filters">
-        <button id="connect" hidden></button>
         <select id="publisher" data-aria="sources" aria-label="Filter by source"><option data-text="allSources" value="">All sources</option></select>
         <select id="period" data-aria="allDates" aria-label="Publication time">
           <option value="0">All available</option>
@@ -51,13 +50,13 @@
         </select>
       </div>
     </div>
-    <div id="connectionError" role="alert" hidden></div>
     <div id="problem" role="alert" hidden></div>
     <div id="localeError" role="alert"></div>
     <div id="translation" hidden>
       <progress id="translationProgress" hidden></progress>
       <span id="translationStatus"></span>
       <button id="translate" hidden></button>
+      <button id="translatePage" hidden></button>
     </div>
     <div id="desk">
       <section id="atlas" data-aria="map" aria-label="Map and locations">
@@ -97,8 +96,8 @@
       <div id="sites"></div>
     </section>
     <footer>
-      <span><span id="edition"></span> &middot; <a id="health" href="#directory">Source status</a></span>
-      <span><span id="indexCredit" hidden><a href="https://www.gdeltproject.org/" target="_blank" rel="noopener">GDELT Project</a> &middot; </span><span id="googleCredit" hidden><a href="https://news.google.com/" target="_blank" rel="noopener">Google News</a> RSS &middot; </span><a href="/newsfeed.txt" data-text="research" target="_blank" rel="noopener">Research &amp; credits</a> (EN)</span>
+      <a id="health" href="#directory">Source status</a>
+      <span><a href="https://www.gdeltproject.org/" target="_blank" rel="noopener">GDELT Project</a> &middot; <a href="/newsfeed.txt" data-text="research" target="_blank" rel="noopener">Research &amp; credits</a> (EN)</span>
     </footer>
   </main>
   <dialog id="editor" aria-labelledby="editTitle">
