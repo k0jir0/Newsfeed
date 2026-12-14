@@ -7,8 +7,9 @@ import { geoProject } from "d3-geo-projection";
 import { feature } from "topojson-client";
 import world from "world-atlas/countries-50m.json" with { type: "json" };
 import countries from "world-countries";
-import { publicSources, sources } from "./sources.mjs";
+import { sources } from "./sources.mjs";
 import { createReader } from "./reader.mjs";
+import { createPublicReader } from "./public-reader.mjs";
 import { findPlaces } from "./places.mjs";
 import { catalogs } from "./catalog.js";
 import { installed, targets, translateTitles } from "./local-translator.mjs";
@@ -25,7 +26,7 @@ if (hosted && !publicEdition) {
   }
   access = Buffer.from(`newsfeed:${password}`);
 }
-const reader = createReader(publicEdition ? publicSources : sources);
+const reader = publicEdition ? createPublicReader() : createReader(sources);
 // Split rings at the date line before Leaflet connects the two ends across the map.
 const projection = geoEquirectangular().translate([0, 0]).scale(180 / Math.PI).precision(0);
 const land = JSON.stringify(geoProject(feature(world, world.objects.countries), projection));

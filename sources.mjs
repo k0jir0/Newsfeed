@@ -112,36 +112,5 @@ export const sources = [...benchmark, ...international].map(([name, domain, feed
   feed: feed ?? `https://news.google.com/rss/search?q=site%3A${domain}%20when%3A7d&hl=en-US&gl=US&ceid=US:en`
 }));
 
-// Public redistribution is opt-in. A direct RSS feed alone is not permission.
-export const publicSources = [
-  {
-    name: "Global Voices", domain: "globalvoices.org", feed: "https://globalvoices.org/feed/",
-    requireAuthor: true, license: "CC BY 3.0", terms: "https://creativecommons.org/licenses/by/3.0/"
-  },
-  {
-    name: "Pressenza", domain: "pressenza.com", feed: "https://www.pressenza.com/feed/",
-    requireAuthor: true, license: "CC 4.0", terms: "https://www.pressenza.com/about-us/"
-  },
-  {
-    name: "SAnews.gov.za", domain: "sanews.gov.za", feed: "https://www.sanews.gov.za/rss.xml",
-    terms: "https://www.sanews.gov.za/content/user-policy"
-  },
-  {
-    name: "GOV.UK", domain: "gov.uk", feed: "https://www.gov.uk/search/news-and-communications.atom",
-    license: "OGL v3.0", terms: "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
-  },
-  {
-    name: "European Commission", domain: "ec.europa.eu",
-    feed: "https://ec.europa.eu/commission/presscorner/api/rss?language=en&pagesize=20",
-    license: "CC BY 4.0", terms: "https://creativecommons.org/licenses/by/4.0/"
-  },
-  {
-    name: "NASA", domain: "nasa.gov", feed: "https://www.nasa.gov/news-release/feed/",
-    terms: "https://www.nasa.gov/nasa-brand-center/images-and-media/"
-  },
-  {
-    name: "U.S. Geological Survey", domain: "usgs.gov",
-    feed: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_month.atom",
-    terms: "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
-  }
-].map(source => ({ ...source, indexed: false, benchmark: false, publisherLinksOnly: true }));
+// Use the identical directory, never the personal feed endpoints, for public requests.
+export const publicSources = sources.map(({ name, domain, benchmark }) => ({ name, domain, benchmark }));

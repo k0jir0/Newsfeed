@@ -88,14 +88,31 @@ export async function withTranslationTimeout(signal, ms, request) {
   }
 }
 
+export async function requestTranslation(language, titles, signal) {
+  const res = await fetch("/api/translate", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ language, titles }), signal
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
 function local(batch, job) {
-  return withTranslationTimeout(job.controller.signal, 30000, async signal => {
-    const res = await fetch("/api/translate", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ language: job.code, titles: batch }), signal
+  return withTranslationTimeout(job.controller.signal, 30000, signal => {
+    const port = job.data.translationPort;
+    if (!port) return requestTranslation(job.code, batch, signal);
+    return new Promise((resolve, reject) => {
+      const { port1, port2 } = new MessageChannel();
+      const close = () => port1.close();
+      signal.addEventListener("abort", close, { once: true });
+      port1.onmessage = ({ data }) => {
+        signal.removeEventListener("abort", close);
+        close();
+        if (data.error) reject(new Error(data.error));
+        else resolve(data.result);
+      };
+      port.postMessage({ language: job.code, titles: batch }, [port2]);
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.json();
   });
 }
 

@@ -7,16 +7,14 @@ const list = value => value == null ? [] : Array.isArray(value) ? value : [value
 const text = value => decode(String(value?.["#text"] ?? (typeof value === "string" ? value : "")))
   .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
-function linkFor(item) {
-  const link = list(item.link).find(l => !l["@_rel"] || l["@_rel"] === "alternate");
-  const value = decode(link?.["@_href"] ?? link?.["#text"] ?? (typeof link === "string" ? link : ""), { scope: "strict" });
+export function articleURL(value) {
   if (!URL.canParse(value)) return null;
   const url = new URL(value);
   if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) return null;
   for (const key of [...url.searchParams.keys()]) {
     if (/^(utm_|fbclid$|gclid$)/i.test(key)) url.searchParams.delete(key);
   }
-  return url.href;
+  return url;
 }
 
 function matchesPublisher(url, domain) {
@@ -43,8 +41,10 @@ export function parseFeed(xml, source) {
   }
   const reports = new Map();
   for (const item of items) {
-    const url = linkFor(item);
-    if (!url || (source.publisherLinksOnly && !matchesPublisher(url, source.domain))) continue;
+    const link = list(item.link).find(l => !l["@_rel"] || l["@_rel"] === "alternate");
+    const value = link?.["@_href"] ?? link?.["#text"] ?? (typeof link === "string" ? link : "");
+    const url = articleURL(decode(value, { scope: "strict" }))?.href;
+    if (!url) continue;
     let title = text(item.title);
     const publisher = text(item.source);
     if (source.indexed) {
@@ -52,13 +52,10 @@ export function parseFeed(xml, source) {
       if (publisher && title.endsWith(` - ${publisher}`)) title = title.slice(0, -publisher.length - 3);
     }
     if (!title || reports.has(url)) continue;
-    const author = source.requireAuthor ? list(item["dc:creator"]).map(text).filter(Boolean).join(", ") : "";
-    if (source.requireAuthor && !author) continue;
     const time = Date.parse(text(item.pubDate ?? item.published ?? item["dc:date"] ?? item.updated));
     const lead = source.indexed ? "" : text(item.summary ?? item.description).slice(0, 300);
     reports.set(url, {
       title, url, source: source.domain, publisher: source.domain === "news.google.com" ? publisher : "",
-      ...(author && { author }),
       time: Number.isFinite(time) ? time : null, place: pointFor(item) ?? locate(title, lead)
     });
   }

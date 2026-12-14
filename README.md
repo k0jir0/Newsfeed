@@ -3,11 +3,21 @@
 A world news reader with a map, search, source and date filters, related
 headlines and 12 interface languages. Every headline links to its publisher.
 
+Both editions have the same 100 publishers, starting with Associated Press.
+
 - **[Public edition](https://newsfeed-world.onrender.com/):** no sign-in.
-  Seven sources provide international reporting, official releases and
-  significant earthquake updates. See **Sources** for credits and terms.
-- **Personal edition:** the original 100-source collection, including
-  personal-use Google News RSS results. Run locally or behind sign-in.
+  English links from the [GDELT Project](https://www.gdeltproject.org/)
+  are matched to the directory. Coverage varies; the directory shows actual
+  counts and links directly to each publisher, even when there are no matches.
+- **Personal edition:** the original RSS and Atom feeds, including personal-use
+  Google News results. Run locally or behind sign-in.
+
+To see the exact personal collection on the public page, start the local
+reader below, select **Use my local reader** on the public map, and confirm
+in the local window. Keep that window open. This connects just those two
+tabs, including optional local translation; the personal feed is not
+uploaded to Render. Close the local window or select **Public edition**
+to disconnect. Each site keeps its own language and map preferences.
 
 ## Run locally
 
@@ -29,8 +39,9 @@ and `venv` installed, then restart the reader. The setup verifies a roughly
 Choose one Blueprint for each instance:
 
 - **Public:** set the Blueprint path to [render-public.yaml](render-public.yaml).
-  It sets `NEWSFEED_EDITION=public`. Only the separate public source list
-  is fetched. No password is needed, and visitors cannot switch editions.
+  It sets `NEWSFEED_EDITION=public`. The server downloads only open index
+  metadata and cannot serve the personal feeds. The optional local connection
+  requires the exact public origin above and `http://127.0.0.1:48490`.
 - **Personal:** [Deploy to Render](https://render.com/deploy?repo=https://github.com/k0jir0/Newsfeed)
   with the default [render.yaml](render.yaml). Sign in as `newsfeed` using
   the generated `NEWSFEED_PASSWORD` from **Render Dashboard > Service >
@@ -40,8 +51,8 @@ Choose one Blueprint for each instance:
 Each Blueprint uses a free Node web service. A sleeping service can take
 about a minute to wake. Free instance hours are shared within the workspace.
 
-Render uses the browser's translation API where available, not the local
-Python model. If a language pair is unavailable, English originals remain
+Render itself never runs the Python model. Without a connected local reader,
+translation uses the browser API. If a language pair is unavailable, English originals remain
 readable. Sending a single headline to MyMemory is optional and requires
 confirmation. Language and map corrections stay in the browser.
 

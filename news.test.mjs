@@ -11,6 +11,7 @@ import { targets } from "./local-translator.mjs";
 import { groupReports, parseFeed } from "./feeds.mjs";
 import { locate, findPlaces } from "./places.mjs";
 import { createReader, refreshInterval } from "./reader.mjs";
+import { createPublicReader, parseIndex } from "./public-reader.mjs";
 import { sources } from "./sources.mjs";
 
 const direct = { domain: "example.org", indexed: false };
@@ -27,10 +28,14 @@ test("the default personal Render deployment refuses to start without a reader p
 
 async function hostedReader(context, edition, password) {
   const child = spawn(process.execPath, ["--input-type=module", "--eval", `
-    globalThis.fetch = async feed => new Response(
-      "<rss><channel><item><title>Update from Toronto</title><dc:creator>News desk</dc:creator><link>" +
-      new URL("/report", feed) + "</link></item></channel></rss>"
-    );
+    import { gzipSync } from "node:zlib";
+    const article = gzipSync(JSON.stringify({lang:"en", title:"Update in Toronto",
+      url:"https://apnews.com/report", date:new Date().toISOString()}));
+    globalThis.fetch = async feed => {
+      if (new URL(feed).hostname === "data.gdeltproject.org") return new Response(article);
+      if (process.env.NEWSFEED_EDITION === "public") throw new Error("Unexpected personal feed");
+      return new Response("<rss><channel></channel></rss>");
+    };
     await import("./server.mjs");
   `], {
     cwd: import.meta.dirname, windowsHide: true, stdio: ["ignore", "pipe", "inherit"],
@@ -74,22 +79,45 @@ test("public Render visitors can use the reader but cannot select personal feeds
   const data = await (await fetch(`${base}/api/news?edition=personal`)).json();
   assert.equal(data.publicEdition, true);
   assert.equal(data.localTranslation, false);
-  const personalFeeds = new Set(sources.map(source => source.feed));
-  assert.ok(data.status.length > 0);
-  assert.ok(data.status.every(s => s.terms && !s.indexed && !personalFeeds.has(s.feed)));
-  assert.deepEqual(new Set(data.reports.map(r => r.source)), new Set(data.status.map(s => s.domain)));
+  const directory = ({ name, domain, benchmark }) => ({ name, domain, benchmark });
+  assert.deepEqual(data.status.map(directory), sources.map(directory));
+  assert.ok(data.status.every(s => !s.feed && !s.indexed));
+  assert.deepEqual(data.reports.map(r => r.source), ["apnews.com"]);
+  assert.equal(data.reports[0].place.name, "Toronto");
   assert.equal((await fetch(`${base}/api/translate`, { method: "POST" })).status, 403);
 });
 
-test("public credits retain joint authors and exclude unsigned or off-publisher items", () => {
-  const item = (url, authors) => `<item><title>City news</title><link>${url}</link>
-    ${authors.map(name => `<dc:creator>${name}</dc:creator>`).join("")}</item>`;
-  const rows = parseFeed(rss(item("https://www.example.org/one", ["Desk A", "Desk B"]) +
-    item("https://example.org/two", []) + item("https://notexample.org/three", ["Desk C"])),
-  { ...direct, publisherLinksOnly: true, requireAuthor: true });
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].author, "Desk A, Desk B");
-  assert.equal(rows[0].url, "https://www.example.org/one");
+test("public index uses original publisher identities and keeps only English link metadata", () => {
+  const row = (url, lang = "en") => JSON.stringify({ url, lang, date: "2026-03-03T14:00:00Z",
+    title: "Rain &amp; snow in Toronto", img: "not for display", desc: "not for display" });
+  const rows = parseIndex([row("https://www.bbc.co.uk/news/1?utm_source=test"),
+    row("https://edition.cnn.com/news"), row("https://notcnn.com/fake"),
+    row("https://cnn.com.example.net"), row("https://www.dw.com/de", "de"), row("javascript:alert(1)")].join("\n"));
+  assert.deepEqual(rows.map(r => r.source), ["bbc.com", "cnn.com"]);
+  assert.equal(rows[0].url, "https://www.bbc.co.uk/news/1");
+  assert.equal(rows[0].title, "Rain & snow in Toronto");
+  assert.ok(!("img" in rows[0]) && !("desc" in rows[0]));
+});
+
+test("public updates share work, deduplicate across batches and expire old coverage", async () => {
+  let now = Date.UTC(2026, 2, 3, 12, 10);
+  let requests = 0;
+  const start = now;
+  const reader = createPublicReader(async stamp => {
+    requests++;
+    return [{ source: "bbc.com", title: "Weather update", time: stamp,
+      url: stamp < start ? "https://bbc.com/old" : "https://bbc.com/new" }];
+  }, () => now);
+  await Promise.all([reader.refresh(), reader.refresh()]);
+  const initial = requests;
+  assert.equal(reader.data().reports.length, 1);
+  now += refreshInterval;
+  await reader.refresh();
+  assert.ok(requests > initial && requests < initial * 2);
+  assert.equal(reader.data().status.find(s => s.domain === "bbc.com").count, 2);
+  now += 86400000;
+  await reader.refresh();
+  assert.deepEqual(reader.data().reports.map(r => r.url), ["https://bbc.com/new"]);
 });
 
 test("every documented locale has the same complete interface and can format reader data", () => {

@@ -11,9 +11,10 @@ Perform any research necessary, citing research papers within this document, exp
 
 Abstract
 --------
-Newsfeed has a public edition with seven sources and a separate personal,
-non-commercial reader for 100 English-language news sites. The personal
-directory starts with the Associated Press. It includes all 50
+Both editions use the same directory of 100 English-language news sites.
+The public reader links to coverage indexed by the GDELT Project [39-41].
+The personal reader uses RSS and Atom. Both start with the Associated
+Press. The directory includes all 50
 brands in a dated global visits ranking and 50 additional outlets. The reader
 links to articles rather than reproducing them. Its map answers "Which reports
 mention this place?" more reliably than "What exactly happened here?"
@@ -32,8 +33,8 @@ these numbers nor a successful connection establish exhaustive coverage.
 -------------------------
 Open https://newsfeed-world.onrender.com/ for the public map and headlines.
 No account, password or installation is required. The public sources and
-credits are listed in section 4. The directory in section 3, the ranking
-and the full-feed benchmarks describe the personal collection.
+credits are listed in section 4. Section 3 applies to both editions. The
+original full-feed benchmarks describe the personal collection.
 
 To use the personal edition locally, use Node.js 22.12 or later and npm.
 In PowerShell, from this Newsfeed folder:
@@ -58,6 +59,18 @@ on first setup or after dependency changes. If already running, open that
 address without starting a second server. Stop a foreground run with Ctrl+C.
 Set $env:PORT before starting to use another port. Opening index.html as a
 file will not start the feed reader. Fetching new reports needs the internet.
+
+For the exact local results on the public map, start the local reader at
+the default address. In the public tab choose Use my local reader. Allow
+the new window and confirm there. Keep it open for updates. Close it or
+choose Public edition to disconnect. If the window cannot open, check
+the local address and browser pop-up settings. No sign-in is needed.
+
+The connection uses a browser MessageChannel [42] between the consenting
+local window (http://127.0.0.1:48490) and its opener at the exact public
+HTTPS origin. Personal snapshots and optional local translation requests
+pass between these tabs, not through Render. Other visitors cannot see
+them. Local and public map corrections and language choices remain separate.
 
 For a public Render deployment, select render-public.yaml as the Blueprint
 path [36]. For personal hosting use render.yaml, username newsfeed and
@@ -116,11 +129,11 @@ and South America, the Caribbean and Oceania, including Pacific islands.
 English editions and regional reporting still leave substantial language,
 access and local-news gaps. Some feeds mix languages and subject areas.
 
-3. Personal directory
----------------------
+3. Shared directory
+-------------------
 The first entry is Associated Press (AP News). Each domain below corresponds
-to a named entry in sources.mjs. That registry supplies the exact feed links
-and is the single source for the website and ingestion process.
+to a named entry in sources.mjs. That registry supplies the personal feed
+links and the names, domains and ordering for both editions.
 
   Global benchmark, AP first
    1. apnews.com                   2. bbc.com
@@ -183,27 +196,24 @@ platform port [38]. Each instance selects one collection at startup.
 The /healthz probe reports status and Git revision, not headlines.
 
 Public edition. With RENDER=true and NEWSFEED_EDITION=public, the server
-only fetches the following direct feeds. This is a separate selection, not
-the traffic ranking. It mixes journalism, government communications and
-scientific updates. Official announcements reflect the issuing bodies'
-views, not independent reporting. Feed availability and terms can change.
+uses the GDELT Project (https://www.gdeltproject.org/) open datasets [39].
+It reads the title and URL tables of contents, not article bodies, images
+or n-grams [40,41]. It selects English records by URL hostname, matching
+the directory's domains or subdomains, plus BBC's bbc.co.uk and ABC's
+abcnews.go.com. It removes tracking parameters and keeps the newest
+observation per URL. Dates are index times, not verified publication times.
+Locations are inferred from the headline alone.
 
-  Global Voices [39]             English reporting, CC BY 3.0
-  Pressenza [40]                English reporting, Creative Commons 4.0
-  SAnews.gov.za [41]            South African government news
-  GOV.UK [42]                   UK government news and communications
-  European Commission [43]      EU press releases, CC BY 4.0
-  NASA [44]                     Agency news releases
-  U.S. Geological Survey [45]   Significant earthquakes in the past month
-
-Contains public sector information licensed under the Open Government
-Licence v3.0 [42]. Credit: U.S. Geological Survey [45]. EU press releases
-are credited to the European Commission, European Union [43]. Public
-reports link to the publisher's own domain. For Global Voices and Pressenza
-we also require the feed's named author(s). The site shows the headline and
-link, not the story, photographs or embedded media. Machine translations are
-marked and can be compared with the English original. Map locations and
-groupings are Newsfeed's interpretations. No endorsement is implied.
+The public sample covers 24 hours. It takes the first and second minute
+after each quarter hour, the two main batches observed in testing, allowing
+five minutes for publication [40]. It reads four files at a time, reuses
+completed batches, expires old batches, and reports partial request errors.
+GDELT does not create a file for every minute. It may miss entire outlets
+or publish late. Zero matches does not mean the publisher has no news.
+The Sources count is the directory size, not a claim of 100 active feeds.
+This replaces the earlier seven-outlet public selection. The public server
+never fetches the personal RSS endpoints. The private browser connection
+above is the only way to use the local snapshot on that page.
 
 Personal edition. This is the default on Render and requires a strong
 password before startup. The reader, its assets and APIs require sign-in.
@@ -379,7 +389,7 @@ The menu sorts by local name, not by the selection order shown here.
 
 10. Reading direction, search and localization
 ----------------------------------------------
-The reader ships 59 interface messages per locale, including instructions,
+The reader ships 61 interface messages per locale, including instructions,
 map controls, status labels, errors and the external-translation disclosure.
 Selection does not require a translation service. The document language
 changes with the selection [20]. Arabic and Urdu use a right-to-left
@@ -492,8 +502,8 @@ rights to publisher text.
 
 On a local installation the browser uses its own model or posts titles
 and the target code to /api/translate on the loopback reader. On Render
-the server-side model is disabled: automatic translation runs only in
-the reader's browser if supported. The 12 interface languages still work
+the server-side model is disabled: automatic translation uses the browser
+if supported, or the user's local reader when connected. The 12 interface languages still work
 without a translation engine. Only current feed titles are eligible for
 local inference. Model installation and browser pack downloads require
 network access, as do
@@ -726,26 +736,16 @@ References and data credits
 [38] Render. Web service port binding and health checks.
      https://render.com/docs/web-services
      https://render.com/docs/health-checks
-[39] Global Voices. Feed embedding, author credit and attribution.
-     https://globalvoices.org/feeds/
-     https://globalvoices.org/about/global-voices-attribution-policy/
-     https://creativecommons.org/licenses/by/3.0/
-[40] Pressenza. Distribution by RSS and reproduction with attribution.
-     https://www.pressenza.com/about-us/
-     https://www.pressenza.com/2024/12/pressenza-why-we-are-a-press-agency/
-[41] SAnews.gov.za. Media use and required credit.
-     https://www.sanews.gov.za/content/user-policy
-[42] GOV.UK. Feed reuse and Open Government Licence v3.0.
-     https://www.gov.uk/help/terms-conditions
-     https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
-[43] European Commission. Reuse, attribution and identification of changes.
-     https://commission.europa.eu/legal-notice_en
-     https://creativecommons.org/licenses/by/4.0/
-[44] NASA. Informational use, credit and third-party exclusions.
-     https://www.nasa.gov/nasa-brand-center/images-and-media/
-[45] U.S. Geological Survey. USGS-authored data and earthquake Atom feeds.
-     https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
-     https://earthquake.usgs.gov/earthquakes/feed/v1.0/atom.php
+[39] GDELT Project. Data use, redistribution and attribution requirements.
+     https://www.gdeltproject.org/
+     https://gdeltproject.org/about.html#termsofuse
+[40] GDELT Project (2026). Web NGrams table of contents, format and timing.
+     https://blog.gdeltproject.org/using-the-new-web-ngrams-dataset-to-find-relevant-coverage/
+[41] GDELT Project. Data and tools, interim alternative to search APIs.
+     https://blog.gdeltproject.org/data-tools/
+[42] MDN. Channel Messaging and exact window origins.
+     https://developer.mozilla.org/en-US/docs/Web/API/Channel_Messaging_API
+     https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage
 
 Typography: DM Sans and Source Serif 4 via Fontsource (SIL Open Font License).
 See package-lock.json and installed packages for exact versions and licenses.
