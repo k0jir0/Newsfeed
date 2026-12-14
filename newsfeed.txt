@@ -18,8 +18,8 @@ brands in a dated global visits ranking and 50 additional outlets. The reader
 links to articles rather than reproducing them. Its map answers "Which reports
 mention this place?" more reliably than "What exactly happened here?"
 Readers can choose from 12 languages, including English and Simplified
-Chinese. Supported browsers translate the whole feed, starting with
-the displayed headlines. The original reports remain
+Chinese. Supported browsers translate up to 30 headlines per page.
+The original reports remain
 the evidence used to locate and group events.
 
 In a seven-day sample, 58 sources returned 5,593 linked reports. Of these,
@@ -40,8 +40,8 @@ of earlier prototypes are not measurements of the current site.
               when local storage is available. To return, choose English.
               If a saved language is no longer offered, the reader opens
               in English. Choose any of the 12 options to save a new choice.
-              "On this page" tracks the displayed headlines; "Full
-              feed" includes the background work. If translation times out,
+              "On this page" tracks the current group of up to 30
+              headlines. If translation times out,
               choose Retry or review a MyMemory request (11.3). Expand Original under any
               translated headline to compare the source text.
   World map   Select an orange marker to filter reports and zoom. A number
@@ -341,21 +341,16 @@ English uses the original feed directly. Each of the other 11 languages
 starts a browser translation attempt when reports arrive, including
 when the reader restores a saved language preference.
 
-Only the selected target is computed. "All" means every distinct headline
-in the current collection, including those outside the active filter or
-the displayed page, not every article ever published or all 11 translations
-at once. Opening a different page, a related group or a location editor
-gives those titles priority. Batch one takes up to four titles to shorten
-the wait for the first results. Later batches take up to 16. A batch of
-displayed headlines stops at the page boundary instead of waiting for
-off-screen titles to finish with it. One batch is in flight per tab.
+Only the selected target is computed. Showing more requests the next
+30 reports. Filtering replaces the queue with the first page of matches.
+Related groups and the location editor can prioritize titles already
+on that page but never extend the queue. Batch one takes up to four
+titles and later batches take up to 16. One batch is in flight per tab.
 Browser translation is sequential [23]. The reader remains usable throughout.
 
-The page and full-feed counters track completed attempts / distinct
-headlines, including any separately marked unavailable. The bar tracks
-the displayed page when there are matches. It disappears when those
-headlines finish, even if thousands remain in the background. Showing
-more reports extends the page counter; filtering changes its scope.
+The page counter tracks completed attempts / distinct headlines,
+including any separately marked unavailable. The bar disappears when
+the current page finishes. No background translation follows.
 Identical source titles share a translation, but each publisher, link and
 report count remains separate. A pending card shows its English original
 until the translated text replaces it. Empty, unchanged or incomplete
@@ -381,7 +376,7 @@ ten seconds to open an installed translator and ten seconds per browser
 translation. A required browser pack download gets up to two minutes.
 If the browser stalls, the reader stops showing pending messages,
 keeps the originals and offers Retry. Retrying keeps successful results
-and puts the displayed headlines first. These are application limits,
+and retries only the current page. These are application limits,
 not performance guarantees or deadlines imposed by the browser.
 
 11.3 Privacy and checking a translation
@@ -409,21 +404,19 @@ distinct titles totaling 391,255 Unicode code points. Even a single target
 would be about 78 times the published daily anonymous character allowance
 [25], before considering how a provider counts characters or retains text.
 
-11.4 Would a 1,000-title limit shorten the wait?
+11.4 Why translate 30 rather than 1,000 titles?
 
-Yes, for background completion. In that snapshot the newest 1,000 distinct
+In that snapshot the newest 1,000 distinct
 titles covered 1,054 linked reports and 75,637 code points. This would
 reduce the initial workload by 81.8% in title count and 80.7% in text
 length, not necessarily in elapsed time. Loading a model and translating
 the first visible batch would still cost roughly the same. The other
 4,550 reports would initially have only their source headlines available.
 
-A lower-resource alternative would translate those 1,000 first, then
-translate older titles as a reader opens or filters to them. It would
-preserve the directory, map and original links, but a translated-keyword
-search might miss older items indefinitely. This comparison is a workload
-estimate, not a timed trial of a cap. The current reader still queues the
-entire snapshot so that translated search can cover older reports too.
+The reader instead translates only the current page of up to 30 reports.
+The map and original headline search retain the full collection, but
+translated keywords can only match titles already translated. This
+comparison is a workload estimate, not a timed trial of a cap.
 
 11.5 Reading the result
 

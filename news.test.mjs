@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { catalogs } from "./catalog.js";
 import { age, count, duration, label, rtl, selectLanguage, t } from "./i18n.js";
-import { fallbackTitles, HeadlineQueue, withTranslationTimeout } from "./translator.js";
+import { configureTranslation, fallbackTitles, HeadlineQueue, setHeadlinePage, translationOf, withTranslationTimeout } from "./translator.js";
 import { groupReports } from "./feeds.mjs";
 import { locate, findPlaces } from "./places.mjs";
 import { createPublicReader, parseIndex, refreshInterval } from "./public-reader.mjs";
@@ -106,14 +106,12 @@ test("sparse older samples restore publishers without replaying the full week", 
 test("external translation offers only untranslated displayed titles within request limits", () => {
   const queue = new HeadlineQueue(new Map([["cached", "done"]]));
   const shown = ["cached", "é".repeat(251), ...Array.from({ length: 35 }, (_, i) => `Title ${i}`)];
-  queue.replace([...shown, "off screen"].map(title => ({ title })));
   queue.setPage(shown);
   assert.deepEqual(fallbackTitles(queue, false), []);
-  assert.deepEqual(fallbackTitles(queue, true), shown.slice(2, 32));
+  assert.deepEqual(fallbackTitles(queue, true), shown.slice(2, 30));
   queue.failed.add("Title 3");
   assert.deepEqual(fallbackTitles(queue, false), ["Title 3"]);
   const long = shown.slice(2).map(title => title.padEnd(500));
-  queue.replace(long.map(title => ({ title })));
   queue.setPage(long);
   assert.equal(fallbackTitles(queue, true).length, 10);
 });
@@ -139,11 +137,44 @@ test("every documented locale has the same complete interface and can format rea
   selectLanguage("en");
 });
 
-test("translation covers unseen titles, prioritizes the selected view and reuses duplicate and cached results", async () => {
-  const reports = Array.from({ length: 73 }, (_, i) => ({ title: `Item ${i}` }));
+test("browser translates only 30 of 7000 headlines and resumes on the next page", async context => {
+  const reports = Array.from({ length: 7000 }, (_, i) => ({ title: `Report ${i}` }));
+  const requests = [];
+  const status = {};
+  globalThis.document = {
+    querySelector: selector => selector === "#translationStatus" ? status : { setAttribute() {} },
+    querySelectorAll: () => []
+  };
+  globalThis.Translator = {
+    availability: async () => "available",
+    create: async () => ({
+      translate: async title => { requests.push(title); return `Translated ${title}`; },
+      destroy() {}
+    })
+  };
+  context.after(() => {
+    selectLanguage("en");
+    configureTranslation(() => {});
+    delete globalThis.Translator;
+    delete globalThis.document;
+  });
+  selectLanguage("fr");
+  configureTranslation(() => {});
+  setHeadlinePage(reports);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(requests, reports.slice(0, 30).map(r => r.title));
+  assert.match(status.textContent, /30\/30/);
+  assert.ok(requests.every(title => translationOf(title) === `Translated ${title}`));
+  setHeadlinePage(reports.slice(30));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(requests, reports.slice(0, 60).map(r => r.title));
+});
+
+test("translation prioritizes selected titles and reuses duplicate and cached results", async () => {
+  const reports = Array.from({ length: 10 }, (_, i) => ({ title: `Item ${i}` }));
   const cache = new Map([["Item 0", "Article 0"]]);
   const queue = new HeadlineQueue(cache);
-  queue.replace([...reports, { title: "Item 2" }]);
+  queue.setPage([...reports.map(r => r.title), "Item 2"]);
   queue.prioritize([reports.at(-1).title]);
   const requested = [];
   const translated = [];
@@ -151,23 +182,10 @@ test("translation covers unseen titles, prioritizes the selected view and reuses
     requested.push(...titles);
     return titles.map(title => title.replace("Item", "Article"));
   }, new AbortController().signal, titles => translated.push(...titles));
-  assert.equal(requested[0], "Item 72");
-  assert.equal(requested.length, 72);
+  assert.equal(requested[0], "Item 9");
+  assert.equal(requested.length, 9);
   assert.deepEqual(translated, requested);
   assert.ok(reports.every(({ title }, i) => title === `Item ${i}` && cache.get(title) === `Article ${i}`));
-});
-
-test("the last displayed headlines finish before a slow background batch starts", async () => {
-  const shown = Array.from({ length: 6 }, (_, i) => `Report ${i}`);
-  const queue = new HeadlineQueue(new Map());
-  queue.replace(["Off screen", ...shown].map(title => ({ title })));
-  queue.setPage(shown);
-  const published = [];
-  await queue.drain(async titles => {
-    if (titles.includes("Off screen")) assert.deepEqual(published, shown);
-    return titles.map(title => `Translated ${title}`);
-  }, new AbortController().signal, titles => published.push(...titles));
-  assert.deepEqual(published, [...shown, "Off screen"]);
 });
 
 test("a stalled translator times out without cancelling the fallback or waiting for cooperation", async context => {
@@ -197,12 +215,12 @@ test("in-flight refreshes drop removed reports, add newcomers and keep failed ti
   const cache = new Map();
   const queue = new HeadlineQueue(cache);
   const current = { title: "City news" };
-  queue.replace([current, { title: "Removed" }]);
+  queue.setPage([current.title, "Removed"]);
   const requested = [];
   await queue.drain(async titles => {
     requested.push(...titles);
     if (titles.includes(current.title)) {
-      queue.replace([current, { title: "New" }, { title: "No result" }]);
+      queue.setPage([current.title, "New", "No result"]);
       return ["Actualités locales", "Obsolète"];
     }
     return ["New", null];
@@ -215,7 +233,7 @@ test("in-flight refreshes drop removed reports, add newcomers and keep failed ti
 test("a cancelled translation cannot publish late results or continue the previous language", async () => {
   const queue = new HeadlineQueue(new Map());
   const controller = new AbortController();
-  queue.replace(Array.from({ length: 40 }, (_, i) => ({ title: `News ${i}` })));
+  queue.setPage(Array.from({ length: 40 }, (_, i) => `News ${i}`));
   let batches = 0;
   await queue.drain(async titles => {
     batches++;

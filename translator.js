@@ -2,6 +2,7 @@ import { language, t, count } from "./i18n.js";
 
 const caches = new Map();
 const notes = new WeakMap();
+export const pageSize = 30;
 let active;
 
 export const translationOf = title => caches.get(language)?.get(title);
@@ -12,27 +13,19 @@ export class HeadlineQueue {
   failed = new Set();
   page = new Set();
   running = false;
-  total = 0;
 
   constructor(cache) {
     this.cache = cache;
   }
 
-  replace(reports) {
-    const titles = new Set(reports.map(report => report.title));
-    this.total = titles.size;
-    for (const title of this.failed) if (!titles.has(title)) this.failed.delete(title);
-    this.pending = new Set([...titles].filter(title => !this.cache.has(title) && !this.failed.has(title)));
+  setPage(titles) {
+    this.page = new Set(titles.slice(0, pageSize));
+    for (const title of this.failed) if (!this.page.has(title)) this.failed.delete(title);
+    this.pending = new Set([...this.page].filter(title => !this.cache.has(title) && !this.failed.has(title)));
   }
 
   prioritize(titles) {
     this.pending = new Set([...titles.filter(title => this.pending.has(title)), ...this.pending]);
-  }
-
-  setPage(titles, append = false) {
-    if (!append) this.page.clear();
-    for (const title of titles) this.page.add(title);
-    this.prioritize(titles);
   }
 
   async drain(translate, signal, publish) {
@@ -41,13 +34,7 @@ export class HeadlineQueue {
     try {
       let size = 4;
       while (this.pending.size && !signal.aborted) {
-        const batch = [];
-        for (const title of this.pending) {
-          // Never hold the last visible headlines for unrelated work in the same batch.
-          if (batch.length && this.page.has(title) !== this.page.has(batch[0])) break;
-          batch.push(title);
-          if (batch.length === size) break;
-        }
+        const batch = [...this.pending].slice(0, size);
         const results = await translate(batch);
         if (signal.aborted) return;
         if (!Array.isArray(results) || results.length !== batch.length) throw new Error("Invalid translation batch");
@@ -137,7 +124,7 @@ export function fallbackTitles(queue, unavailable) {
     if (new TextEncoder().encode(title).length > 500 || title.length > remaining) continue;
     titles.push(title);
     remaining -= title.length;
-    if (titles.length === 30) break;
+    if (titles.length === pageSize) break;
   }
   return titles;
 }
@@ -181,6 +168,8 @@ function paint(node) {
     note.replaceChildren(original);
   } else if (active.manual.has(title)) {
     note.textContent = `${t.machine}…`;
+  } else if (!active.queue.page.has(title)) {
+    note.textContent = "";
   } else if (active.error || active.queue.failed.has(title)) {
     const button = document.createElement("button");
     button.textContent = `${t.translate} · MyMemory`;
@@ -209,47 +198,42 @@ export function prioritizeHeadlines(reports) {
   active?.queue.prioritize(reports.map(report => report.title));
 }
 
-export function setHeadlinePage(reports, append) {
+export function setHeadlinePage(reports) {
   if (!active) return;
-  active.queue.setPage(reports.map(report => report.title), append);
-  publish(active);
+  const previous = [...active.queue.pending, ...active.queue.failed];
+  active.queue.setPage(reports.slice(0, pageSize).map(report => report.title));
+  publish(active, previous.filter(title => !active.queue.page.has(title)));
+  void run(active);
 }
 
 function publish(job, changed) {
   if (job !== active) return;
-  const { total, pending, failed, page } = job.queue;
-  let pagePending = 0;
-  let pageFailed = false;
-  for (const title of page) {
-    if (pending.has(title)) pagePending++;
-    if (failed.has(title)) pageFailed = true;
-  }
-  const remaining = page.size ? pagePending : pending.size;
+  const { pending, failed, page } = job.queue;
+  const remaining = pending.size;
   const status = document.querySelector("#translationStatus");
   const progress = document.querySelector("#translationProgress");
   const retry = document.querySelector("#translate");
   const fallback = document.querySelector("#translatePage");
-  const titles = job.error || pageFailed ? fallbackTitles(job.queue, job.error) : [];
+  const titles = job.error || failed.size ? fallbackTitles(job.queue, job.error) : [];
   fallback.hidden = !titles.length;
   fallback.disabled = job.sending || job.manual.size > 0;
   fallback.textContent = `${t.translate} · MyMemory (${count(titles.length)})`;
   fallback.onclick = () => translatePage(job, titles);
   progress.hidden = !remaining || Boolean(job.error);
-  progress.max = page.size || total || 1;
-  progress.value = (page.size || total) - remaining;
-  progress.setAttribute("aria-label", `${t.translate} · ${page.size ? t.onPage : t.fullFeed}`);
-  retry.hidden = !globalThis.Translator || !(pageFailed || (job.error && remaining) || (!pending.size && failed.size));
+  progress.max = page.size || 1;
+  progress.value = page.size - remaining;
+  progress.setAttribute("aria-label", `${t.translate} · ${t.onPage}`);
+  retry.hidden = !globalThis.Translator || !(failed.size || (job.error && remaining));
   retry.textContent = job.error?.name === "NotAllowedError" ? `${t.translate} ↓` : t.retry;
-  retry.onclick = () => configureTranslation(job.data, job.onChange, true);
+  retry.onclick = () => configureTranslation(job.onChange, true);
   status.textContent = [
     t.machine,
-    page.size && `${t.onPage}: ${count(page.size - pagePending)}/${count(page.size)}`,
-    total > page.size && `${t.fullFeed}: ${count(total - pending.size)}/${count(total)}`,
+    page.size && `${t.onPage}: ${count(page.size - remaining)}/${count(page.size)}`,
     job.engine,
     job.pageError || (job.error && remaining ? `${t.unavailable} (${job.error.message})` :
       failed.size ? `${t.unavailable}: ${count(failed.size)}` : "")
   ].filter(Boolean).join(" · ");
-  if (!changed) return;
+  if (!changed?.length) return;
   const affected = new Set(changed);
   for (const node of document.querySelectorAll("[data-headline]")) {
     if (affected.has(node.dataset.headline)) paint(node);
@@ -285,13 +269,14 @@ async function translateBatch(job, batch) {
   const results = Array(batch.length).fill(null);
   for (const [i, title] of batch.entries()) {
     signal.throwIfAborted();
+    if (!job.queue.pending.has(title)) continue;
     try {
       results[i] = await withTranslationTimeout(signal, 10000, bounded => job.native.translate(title, { signal: bounded }));
     } catch (error) {
       if (signal.aborted || error.name !== "QuotaExceededError") throw error;
     }
-    return results;
   }
+  return results;
 }
 
 async function run(job) {
@@ -315,7 +300,7 @@ async function run(job) {
   }
 }
 
-export function configureTranslation(data, onChange, retry = false) {
+export function configureTranslation(onChange, retry = false) {
   const retryPage = retry && active ? [...active.queue.page] : null;
   if (retry || active?.code !== language) {
     active?.controller.abort();
@@ -328,12 +313,7 @@ export function configureTranslation(data, onChange, retry = false) {
       manual: new Set(), errors: new Map(), onChange
     };
   }
-  active.data = data;
-  active.queue.replace(data.reports);
   if (retryPage) active.queue.setPage(retryPage);
   publish(active, retry ? [...active.queue.pending] : null);
-  const job = active;
-  queueMicrotask(() => {
-    if (job === active) void run(job);
-  });
+  if (retryPage) void run(active);
 }

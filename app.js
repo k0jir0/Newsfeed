@@ -1,12 +1,12 @@
 import { createAtlas, keyOf } from "./map.js";
 import { language, t, count, label, age, metric, setupLanguages } from "./i18n.js";
-import { attachTranslation, configureTranslation, prioritizeHeadlines, setHeadlinePage, translationOf } from "./translator.js";
+import { attachTranslation, configureTranslation, pageSize, prioritizeHeadlines, setHeadlinePage, translationOf } from "./translator.js";
 
 const $ = id => document.getElementById(id);
 const storageKey = "newsfeed.locations.v1";
 let view = "map";
 let kind = "all";
-let limit = 30;
+let limit = pageSize;
 let data = { reports: [], status: [], running: true };
 let sources = new Map();
 let groups = new Map();
@@ -29,10 +29,10 @@ function translated(titles) {
 }
 
 await setupLanguages($("language"), () => {
-  configureTranslation(data, translated);
+  configureTranslation(translated);
   setViewText();
   updateStatus();
-  render(false);
+  render();
 });
 const atlas = createAtlas(choose);
 
@@ -165,7 +165,7 @@ function reportCard(report) {
 function showArticles(start = 0) {
   if (!start) $("articles").replaceChildren();
   const page = visible.slice(start, limit);
-  setHeadlinePage(page, start > 0);
+  setHeadlinePage(visible.slice(limit - pageSize, limit));
   for (const item of page) $("articles").append(reportCard(item));
   $("more").hidden = visible.length <= limit;
   if (!visible.length) {
@@ -230,8 +230,11 @@ function directory() {
 
 function render(reset = true) {
   query = $("searchBox").value.trim().toLowerCase();
-  if (view === "sources") return directory();
-  if (reset) limit = 30;
+  if (view === "sources") {
+    setHeadlinePage([]);
+    return directory();
+  }
+  if (reset) limit = pageSize;
   const domain = $("publisher").value;
   const hours = Number($("period").value);
   const now = Date.now();
@@ -396,7 +399,6 @@ function display(next) {
     groups.get(report.group).push(report);
   }
   updateStatus();
-  configureTranslation(data, translated);
   if ($("problem").dataset.network) $("problem").hidden = true;
   render(false);
 }
@@ -425,7 +427,7 @@ for (const button of document.querySelectorAll("[data-kind]")) {
 }
 $("clear").onclick = () => { clearFilters(); render(); };
 $("selection").onclick = $("resetMap").onclick = () => { selected.clear(); atlas.reset(); render(); };
-$("more").onclick = () => { limit += 30; showArticles(limit - 30); };
+$("more").onclick = () => { limit += pageSize; showArticles(limit - pageSize); };
 $("health").onclick = event => { event.preventDefault(); changeView("sources"); window.scrollTo(0, 0); };
 $("closeEditor").onclick = () => $("editor").close();
 $("removePlace").onclick = () => save(null);
@@ -447,7 +449,7 @@ document.addEventListener("keydown", event => {
 });
 setViewText();
 $("update").textContent = `${t.checking}…`;
-configureTranslation(data, translated);
+configureTranslation(translated);
 sync();
 setInterval(() => {
   for (const time of document.querySelectorAll("time[datetime]")) time.textContent = age(Date.parse(time.dateTime));

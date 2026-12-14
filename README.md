@@ -28,8 +28,9 @@ without a clear location. You can correct a report's location in your browser.
 ## Languages and translation
 
 Choose from 12 interface languages. When your browser supports the selected
-language pair, Newsfeed automatically translates headlines, starting with
-the ones on screen. The English originals remain available.
+language pair, Newsfeed automatically translates up to 30 headlines on the
+current page. Showing more requests the next 30, not the rest of the feed.
+Search includes all English originals and any translations already available.
 
 If automatic translation is unavailable, choose **MyMemory** for one
 headline or up to 30 displayed headlines. Review the text before you
