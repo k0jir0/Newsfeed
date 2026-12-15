@@ -7,6 +7,9 @@ the same story, and follow each headline to the original reporting.
 
 ## Explore the news
 
+The reader follows your device's light or dark theme. Use the moon or sun
+button beside the language selector to switch. Your choice stays in this browser.
+
 1. **World map:** Select a marker to see reports about a place. Marker
    counts represent reports, not distinct events.
 2. **Headlines:** Search for a topic, place, or publisher. Filter by source

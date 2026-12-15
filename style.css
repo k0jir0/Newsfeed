@@ -50,6 +50,8 @@ h1 { font: 650 clamp(35px, 3.2vw, 53px)/1.1 var(--serif); letter-spacing: -.046e
 select { min-height: 42px; border: 1px solid #c8d0cc; padding: 0 32px 0 13px; appearance: none; background: white url("data:image/svg+xml,%3Csvg viewBox='0 0 16 16' fill='none' stroke='%23142f31' stroke-width='1.6' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E") right 11px center/14px no-repeat; border-radius: 7px; font-size: 14px; font-weight: 570; min-width: 0; text-overflow: ellipsis }
 #publisher { max-width: 195px }
 #language { flex: none; width: 155px }
+#theme { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border: 1px solid #c8d0cc; border-radius: 7px; background: white }
+#theme[aria-pressed=false] svg:last-child, #theme[aria-pressed=true] svg:first-child { display: none }
 [dir=rtl] select { background-position: left 11px center; padding: 0 13px 0 32px }
 :root:not(:lang(en)) :is(h1,h2,h3,.eyebrow) { text-transform: none; letter-spacing: normal; line-height: 1.35 }
 .toolbar, .legend, .feedHead, .tabs, dialog, footer { overflow-wrap: anywhere }
@@ -142,6 +144,27 @@ dialog input { display: block; width: 100%; border: 1px solid #9faea8; padding: 
 #choices button { display: block; width: 100%; text-align: start; padding: 12px 0; border-bottom: 1px solid var(--rule) }
 .actions { flex-wrap: wrap; gap: 8px; margin-bottom: 15px }
 .actions button { padding: 12px; font-size: 14px }
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --paper: #10141c;
+  --ink: #edf2fb;
+  --muted: #b4c2d5;
+  --rule: #3b485d;
+  --accent: #ff996f;
+  --mint: #9ce3cc;
+}
+[data-theme=dark] header { background: #171e2b }
+[data-theme=dark] :is(.search, .search kbd, nav small, select, #theme, dialog input) { background-color: #202b3b; border-color: #596b84 }
+[data-theme=dark] select { background-image: none; appearance: auto; padding-inline: 12px }
+[data-theme=dark] .search input::placeholder { color: var(--muted) }
+[data-theme=dark] :is(#theme, .byline, .ok, .eyebrow, #reportCount) { color: var(--mint) }
+[data-theme=dark] #signal.ready { background: var(--mint); box-shadow: 0 0 0 4px #9ce3cc20 }
+[data-theme=dark] :is(.tabs button[aria-pressed=true], #translate, #translatePage) { background: var(--accent); border-color: var(--accent); color: #221c1c }
+[data-theme=dark] :is(.place, .warn, summary, #clear, #health, .translationNote button) { color: #ffab87 }
+[data-theme=dark] :is(#selection, #problem, #mapError, #editorError:not(:empty), #localeError:not(:empty)) { background: #412b25; border-color: #ff996f; color: #ffceaf }
+[data-theme=dark] :is(.edit:hover, #theme:hover) { background: #314259; color: var(--ink) }
+[data-theme=dark] :focus-visible { outline-color: var(--mint) }
+[data-theme=dark] .mapFrame { box-shadow: 0 0 0 1px #405465 }
 @media(max-width: 1100px) {
   .mast { gap: 22px }
   .brand { font-size: 30px }
@@ -151,7 +174,7 @@ dialog input { display: block; width: 100%; border: 1px solid #9faea8; padding: 
 }
 @media(max-width: 900px) {
   .mast { flex-wrap: wrap; gap: 8px; padding-top: 13px }
-  .search { width: min(48vw,340px) }
+  .search { width: min(100% - 420px, 340px) }
   nav { order: 3; width: 100%; gap: 25px; min-height: 46px }
   #desk { display: block }
   #atlas { position: static }
@@ -160,6 +183,7 @@ dialog input { display: block; width: 100%; border: 1px solid #9faea8; padding: 
   #locations { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px }
   #locations button { display: inline-flex; align-items: center; padding: 0 11px; border-radius: 6px; background: #ebeeea; min-height: 38px; gap: 6px; max-width: 100% }
   #locations .bar { display: none }
+  [data-theme=dark] #locations button { background: #202b3b }
   .legend { padding: 12px 0; gap: 10px }
   .toolbar { padding: 21px 0 }
   .place, .edit { min-height: 41px }
@@ -173,7 +197,7 @@ dialog input { display: block; width: 100%; border: 1px solid #9faea8; padding: 
   .search input { font-size: 16px }
   .search kbd { display: none }
   .brand { font-size: clamp(24px, 7vw, 30px); margin-top: 3px }
-  #language { width: min(44%, 155px); margin-inline-start: auto }
+  #language { flex: 1 1 0; max-width: 155px; margin-inline-start: auto; padding-inline-start: 7px }
   nav { justify-content: space-around; gap: 8px; font-size: 14px }
   #map { aspect-ratio: 1.43; min-height: 210px }
   .leaflet-touch .leaflet-control-zoom { display: flex; margin: 0 6px 2px 0 }
@@ -189,5 +213,8 @@ dialog input { display: block; width: 100%; border: 1px solid #9faea8; padding: 
   .list .feedHead:has(#clear:not([hidden])) { float: none; margin: 0 }
   .actions button { margin-top: 2px }
   dialog { padding: 18px }
+}
+@media(max-width: 360px) {
+  .brand svg { width: 25px; margin-right: 4px }
 }
 @media(max-height: 720px) { #atlas { position: static } }
