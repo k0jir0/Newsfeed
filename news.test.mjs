@@ -11,7 +11,7 @@ import { locate, findPlaces } from "./places.mjs";
 import { createPublicReader, parseIndex, refreshInterval } from "./public-reader.mjs";
 import { sources } from "./sources.mjs";
 
-async function hostedReader(context) {
+async function hostedReader(context, hostname = "world-newsfeed.onrender.com") {
   const child = spawn(process.execPath, ["--input-type=module", "--eval", `
     import { gzipSync } from "node:zlib";
     const article = gzipSync(JSON.stringify({lang:"en", title:"Update in Toronto",
@@ -23,7 +23,7 @@ async function hostedReader(context) {
     await import("./server.mjs");
   `], {
     cwd: import.meta.dirname, windowsHide: true, stdio: ["ignore", "pipe", "inherit"],
-    env: { ...process.env, RENDER: "true", PORT: "0" }
+    env: { ...process.env, RENDER: "true", RENDER_EXTERNAL_HOSTNAME: hostname, PORT: "0" }
   });
   context.after(() => child.kill());
   const lines = createInterface({ input: child.stdout });
@@ -31,6 +31,14 @@ async function hostedReader(context) {
   assert.match(ready, /http:\/\/0\.0\.0\.0:\d+/);
   return `http://127.0.0.1:${new URL(ready.split(" ")[1]).port}`;
 }
+
+test("the previous Render address forwards bookmarks but retains its health check", async context => {
+  const base = await hostedReader(context, "newsfeed-world.onrender.com");
+  const response = await fetch(`${base}/newsfeed.txt?lang=en`, { redirect: "manual" });
+  assert.equal(response.status, 308);
+  assert.equal(response.headers.get("location"), "https://world-newsfeed.onrender.com/newsfeed.txt?lang=en");
+  assert.equal((await fetch(`${base}/healthz`, { redirect: "manual" })).status, 200);
+});
 
 test("public Render visitors can use the reader but cannot select personal feeds", { timeout: 20000 }, async context => {
   const base = await hostedReader(context);

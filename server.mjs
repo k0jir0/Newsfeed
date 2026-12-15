@@ -65,6 +65,10 @@ const server = createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/healthz") {
     return send(200, "application/json", JSON.stringify({ status: "ok", revision: process.env.RENDER_GIT_COMMIT }));
   }
+  if (hosted && process.env.RENDER_EXTERNAL_HOSTNAME === "newsfeed-world.onrender.com" && req.url.startsWith("/")) {
+    res.writeHead(308, { Location: `https://world-newsfeed.onrender.com${req.url}` });
+    return res.end();
+  }
   try {
     const { pathname, searchParams } = new URL(req.url, "http://localhost");
     if (req.method !== "GET") return send(405, "text/plain", "GET only");

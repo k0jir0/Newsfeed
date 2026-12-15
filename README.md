@@ -1,6 +1,6 @@
 # Newsfeed
 
-**[Open the world news map](https://newsfeed-world.onrender.com/)** (no sign-in required)
+**[Open the world news map](https://world-newsfeed.onrender.com/)** (no sign-in required)
 
 Newsfeed lets you explore news by location, compare how publishers cover
 the same story, and follow each headline to the original reporting.

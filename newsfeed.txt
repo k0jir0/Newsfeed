@@ -1,6 +1,6 @@
 NEWSFEED: A WORLD MAP OF ENGLISH-LANGUAGE REPORTING
 Technical paper and operating guide | 13 December 2026 (Eastern time)
-https://newsfeed-world.onrender.com/ | 14 December 2026 (UTC)
+https://world-newsfeed.onrender.com/ | 14 December 2026 (UTC)
 
 Original brief
 --------------
@@ -30,7 +30,7 @@ these numbers nor a successful connection establish exhaustive coverage.
 
 1. Run and use the reader
 -------------------------
-Open https://newsfeed-world.onrender.com/ for the map and headlines.
+Open https://world-newsfeed.onrender.com/ for the map and headlines.
 No account, password or installation is required. The directory is in
 section 3 and the collection method is in section 4. Historical tests
 of earlier prototypes are not measurements of the current site.
