@@ -1,4 +1,5 @@
 import { createAtlas, keyOf } from "./map.js";
+import { preferenceLabel, rankReports } from "./ranking.js";
 import { language, t, count, label, age, metric, setupLanguages } from "./i18n.js";
 import { attachTranslation, configureTranslation, pageSize, prioritizeHeadlines, setHeadlinePage, translationOf } from "./translator.js";
 
@@ -276,11 +277,12 @@ function render(reset = true) {
     atlas.show(entries, selected);
     drawLocations(entries);
   }
-  visible = matches.filter(report => {
+  const filtered = matches.filter(report => {
     const place = placeOf(report);
     if (selected.size) return place && selected.has(keyOf(place));
     return kind === "all" || (kind === "mapped" ? Boolean(place) : !place);
   });
+  visible = rankReports(filtered, language, placeOf);
   $("reportCount").textContent = count(visible.length);
   $("selection").hidden = !selected.size;
   if (selected.size) {
@@ -298,6 +300,7 @@ function render(reset = true) {
 function setViewText() {
   const title = { map: t.briefing, list: t.headlines, sources: t.directory }[view];
   $("title").textContent = title;
+  $("preference").textContent = view === "sources" ? "" : preferenceLabel(language);
   document.title = `Newsfeed | ${title}`;
   $("searchBox").placeholder = view === "sources" ? t.sources : t.search;
   $("searchBox").setAttribute("aria-label", $("searchBox").placeholder);

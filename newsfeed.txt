@@ -52,6 +52,11 @@ of earlier prototypes are not measurements of the current site.
               source and time, and show more results in batches of 30. A
               headline opens the linked article in a new tab. Some sites
               require a subscription. Similar headlines are suggestions.
+              English favors the US, Canada and UK; Hindi favors India.
+              Within each hour of filtered results, two preferred reports
+              alternate with one other report while available. A mapped
+              location takes precedence over publisher origin. All other
+              languages retain newest-first order.
   Locations   Choose a report's place to return to the map. The pencil shows
               the basis of a match. For an unplaced report, use Set location.
               Search for a city or country, or enter latitude, longitude in

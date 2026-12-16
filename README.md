@@ -24,6 +24,12 @@ button beside the language selector to switch. Your choice stays in this browser
 
 ## Coverage and locations
 
+English prioritizes reports about the US, Canada and the UK; Hindi prioritizes
+India. Within each hour of results, the reader mixes two preferred stories
+with one other story when available. Mapped locations (including corrections)
+come first, then unplaced stories from regional publishers. Changing language
+never removes stories or changes map totals. Other languages stay newest first.
+
 Newsfeed matches English-language headlines and links from the
 [GDELT Project](https://www.gdeltproject.org/) to its publisher directory.
 It samples the past seven days, with the most detail in the last 24 hours.

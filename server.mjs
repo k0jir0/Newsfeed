@@ -20,6 +20,7 @@ const assets = new Map(Object.entries({
   "/": "index.html",
   "/style.css": "style.css",
   "/app.js": "app.js",
+  "/ranking.js": "ranking.js",
   "/theme.js": "theme.js",
   "/map.js": "map.js",
   "/catalog.js": "catalog.js",

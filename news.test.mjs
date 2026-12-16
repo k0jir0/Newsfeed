@@ -11,6 +11,7 @@ import { locate, findPlaces } from "./places.mjs";
 import { createPublicReader, parseIndex, refreshInterval } from "./public-reader.mjs";
 import { sources } from "./sources.mjs";
 import { supplementalProviders } from "./providers.mjs";
+import { rankReports } from "./ranking.js";
 
 const rss = items => `<rss><channel><language>en</language>
   <description>As notícias podem ser reproduzidas desde que citada a fonte.</description>${items}</channel></rss>`;
@@ -51,7 +52,7 @@ test("public Render visitors can use the reader but cannot select personal feeds
   const page = await (await fetch(base)).text();
   assert.doesNotMatch(page, /id="(?:connect|edition)"|127\.0\.0\.1/);
   assert.match(page, /id="translatePage"/);
-  for (const path of ["/", "/app.js", "/world.json", "/api/locale?lang=fr", "/api/news"]) {
+  for (const path of ["/", "/app.js", "/ranking.js", "/world.json", "/api/locale?lang=fr", "/api/news"]) {
     const response = await fetch(base + path);
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.has("www-authenticate"), false);
@@ -66,6 +67,29 @@ test("public Render visitors can use the reader but cannot select personal feeds
   assert.deepEqual(data.reports.map(r => r.source), ["apnews.com"]);
   assert.equal(data.reports[0].place.name, "Toronto");
   assert.equal((await fetch(`${base}/api/translate`, { method: "POST" })).status, 405);
+});
+
+test("regional ranking follows the story before the publisher and preserves international coverage", () => {
+  const reports = ["IN", "US", "CA", "GB", "JP"].map((code, i) => ({
+    source: code === "IN" ? "bbc.com" : "indiatimes.com", place: { code }, time: 8000000 - i
+  }));
+  const placeOf = report => report.place;
+  const order = language => rankReports(reports, language, placeOf).map(r => r.place.code);
+  assert.deepEqual(order("en"), ["US", "CA", "IN", "GB", "JP"]);
+  assert.deepEqual(order("hi"), ["IN", "US", "CA", "GB", "JP"]);
+  assert.deepEqual(order("fr"), ["IN", "US", "CA", "GB", "JP"]);
+  const corrected = rankReports(reports, "hi", r => r === reports[4] ? { code: "IN" } : r.place);
+  assert.equal(corrected[1], reports[4]);
+});
+
+test("unplaced reports use publisher origin without displacing more recent hours", () => {
+  const uk = { source: "bbc.com", time: 9000000 };
+  const india = { source: "thehindu.com", time: 8999999 };
+  const older = { source: "cbc.ca", time: 5400000, place: locate("Snow in Ontario") };
+  assert.equal(older.place.code, "CA");
+  const reports = [uk, india, older];
+  assert.deepEqual(rankReports(reports, "hi", r => r.place), [india, uk, older]);
+  assert.deepEqual(rankReports(reports, "en", r => r.place), [uk, india, older]);
 });
 
 test("public index uses original publisher identities and keeps only English link metadata", () => {

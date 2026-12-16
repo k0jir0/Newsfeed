@@ -41,15 +41,15 @@ for (const { country, name, population, featureCode, loc } of cities) {
   add(place, ...(variants[name] ?? []));
 }
 
-for (const [name, lat, lon] of [
+for (const [name, lat, lon, code] of [
   ["Gaza Strip", 31.42, 34.36], ["West Bank", 31.95, 35.25], ["Crimea", 45.3, 34],
   ["Strait of Hormuz", 26.55, 56.25], ["Red Sea", 20, 38], ["South China Sea", 13, 114],
-  ["Scotland", 56.8, -4.2], ["England", 52.6, -1.6], ["Wales", 52.3, -3.7],
-  ["Northern Ireland", 54.6, -6.7], ["California", 37.2, -119.7], ["Texas", 31, -99],
-  ["Florida", 28.6, -81.7], ["New York", 43, -75.5], ["Alaska", 64, -152],
-  ["Hawaii", 20.8, -156.4], ["Quebec", 52, -71.8], ["Ontario", 50.5, -85.5],
-  ["British Columbia", 54, -125], ["New South Wales", -32, 147], ["Queensland", -22, 144]
-]) add({ name, lat, lon, type: "region" });
+  ["Scotland", 56.8, -4.2, "GB"], ["England", 52.6, -1.6, "GB"], ["Wales", 52.3, -3.7, "GB"],
+  ["Northern Ireland", 54.6, -6.7, "GB"], ["California", 37.2, -119.7, "US"], ["Texas", 31, -99, "US"],
+  ["Florida", 28.6, -81.7, "US"], ["New York", 43, -75.5, "US"], ["Alaska", 64, -152, "US"],
+  ["Hawaii", 20.8, -156.4, "US"], ["Quebec", 52, -71.8, "CA"], ["Ontario", 50.5, -85.5, "CA"],
+  ["British Columbia", 54, -125, "CA"], ["New South Wales", -32, 147], ["Queensland", -22, 144]
+]) add({ name, lat, lon, code, type: "region" });
 
 // Unqualified place names that also commonly denote people, teams or ordinary words.
 const ambiguous = new Set("georgia jordan chad nice reading mobile orange manchester portland victoria warren sterling richmond jackson washington springfield columbia independence phoenix vladimir brits tyre".split(" "));
