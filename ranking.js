@@ -24,8 +24,31 @@ const preferences = new Map([
 
 export const preferenceLabel = language => preferences.get(language)?.label ?? "";
 
-// Input is newest first. Never promote an older hour over a fresher one.
-export function rankReports(reports, language, placeOf) {
+// Keep the original rank within each queue. Once alternatives run out,
+// release the remaining stories in rank order rather than hiding them.
+function balanceEnglish(ranked, pageSize) {
+  const limited = new Map([["indiatimes.com", []], ["thehindu.com", []]]);
+  const others = [];
+  for (let i = ranked.length - 1; i >= 0; i--) {
+    (limited.get(ranked[i].source) ?? others).push(i);
+  }
+  const result = [];
+  const used = new Set();
+  while (result.length < ranked.length) {
+    if (result.length % pageSize === 0) used.clear();
+    let next = others;
+    for (const queue of limited.values()) {
+      if (!queue.length || (others.length && used.has(queue))) continue;
+      if (!next.length || queue.at(-1) < next.at(-1)) next = queue;
+    }
+    used.add(next);
+    result.push(ranked[next.pop()]);
+  }
+  return result;
+}
+
+// Apply regional preferences within each hour before balancing publishers.
+export function rankReports(reports, language, placeOf, pageSize) {
   const preference = preferences.get(language);
   if (!preference) return reports;
   const ranked = [];
@@ -47,5 +70,5 @@ export function rankReports(reports, language, placeOf) {
       if (w < world.length) ranked.push(world[w++]);
     }
   }
-  return ranked;
+  return language === "en" && pageSize ? balanceEnglish(ranked, pageSize) : ranked;
 }

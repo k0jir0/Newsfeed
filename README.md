@@ -31,6 +31,9 @@ India. Within each hour of results, the reader mixes two preferred stories
 with one other story when available. Mapped locations (including corrections)
 come first, then unplaced stories from regional publishers. Changing language
 never removes stories or changes map totals. Other languages stay newest first.
+When browsing in English, each 30-headline page shows at most one report
+each from The Times of India and The Hindu while other sources are available.
+Extra reports appear later. Searches and publisher filters bypass this limit.
 
 Newsfeed matches English-language headlines and links from the
 [GDELT Project](https://www.gdeltproject.org/) to its publisher directory.

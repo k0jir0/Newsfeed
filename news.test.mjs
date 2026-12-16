@@ -82,6 +82,25 @@ test("regional ranking follows the story before the publisher and preserves inte
   assert.equal(corrected[1], reports[4]);
 });
 
+test("English spreads high-volume publishers across pages without losing stories or changing Hindi", () => {
+  const reports = Array.from({ length: 75 }, (_, i) => ({
+    source: i >= 15 ? "abc.net.au" : i % 2 ? "indiatimes.com" : "thehindu.com",
+    time: 9000000 - i
+  }));
+  const placeOf = () => null;
+  const ranked = rankReports(reports, "en", placeOf, 30);
+  for (const source of ["indiatimes.com", "thehindu.com"]) {
+    const fromSource = r => r.source === source;
+    assert.equal(ranked.slice(0, 30).filter(fromSource).length, 1);
+    assert.equal(ranked.slice(30, 60).filter(fromSource).length, 1);
+    assert.deepEqual(ranked.filter(fromSource), reports.filter(fromSource));
+  }
+  assert.equal(ranked.length, reports.length);
+  assert.deepEqual(new Set(ranked), new Set(reports));
+  assert.deepEqual(rankReports(reports, "en", placeOf, null), reports);
+  assert.deepEqual(rankReports(reports, "hi", placeOf, 30), rankReports(reports, "hi", placeOf));
+});
+
 test("unplaced reports use publisher origin without displacing more recent hours", () => {
   const uk = { source: "bbc.com", time: 9000000 };
   const india = { source: "thehindu.com", time: 8999999 };

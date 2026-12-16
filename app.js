@@ -286,7 +286,7 @@ function render(reset = true) {
     if (selected.size) return place && selected.has(keyOf(place));
     return kind === "all" || (kind === "mapped" ? Boolean(place) : !place);
   });
-  visible = rankReports(filtered, language, placeOf);
+  visible = rankReports(filtered, language, placeOf, domain || query ? null : pageSize);
   $("reportCount").textContent = count(visible.length);
   $("selection").hidden = !selected.size;
   if (selected.size) {
