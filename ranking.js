@@ -27,7 +27,7 @@ export const preferenceLabel = language => preferences.get(language)?.label ?? "
 // Keep the original rank within each queue. Once alternatives run out,
 // release the remaining stories in rank order rather than hiding them.
 function balanceEnglish(ranked, pageSize) {
-  const limited = new Map([["indiatimes.com", []], ["thehindu.com", []]]);
+  const limited = new Map([["indiatimes.com", []], ["thehindu.com", []], ["hindustantimes.com", []]]);
   const others = [];
   for (let i = ranked.length - 1; i >= 0; i--) {
     (limited.get(ranked[i].source) ?? others).push(i);

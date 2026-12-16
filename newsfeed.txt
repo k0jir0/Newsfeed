@@ -57,8 +57,9 @@ of earlier prototypes are not measurements of the current site.
               alternate with one other report while available. A mapped
               location takes precedence over publisher origin. All other
               languages retain newest-first order.
-              English browsing defers additional Times of India and The Hindu
-              reports after one per publisher per 30 headlines while other
+              English browsing defers additional reports from The Times of
+              India, The Hindu and Hindustan Times after one per publisher
+              per 30 headlines while other
               sources remain. Searches and publisher filters are exempt.
   Locations   Choose a report's place to return to the map. The pencil shows
               the basis of a match. For an unplaced report, use Set location.

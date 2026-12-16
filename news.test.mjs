@@ -83,13 +83,14 @@ test("regional ranking follows the story before the publisher and preserves inte
 });
 
 test("English spreads high-volume publishers across pages without losing stories or changing Hindi", () => {
+  const publishers = ["indiatimes.com", "thehindu.com", "hindustantimes.com"];
   const reports = Array.from({ length: 75 }, (_, i) => ({
-    source: i >= 15 ? "abc.net.au" : i % 2 ? "indiatimes.com" : "thehindu.com",
+    source: i >= 15 ? "abc.net.au" : publishers[i % publishers.length],
     time: 9000000 - i
   }));
   const placeOf = () => null;
   const ranked = rankReports(reports, "en", placeOf, 30);
-  for (const source of ["indiatimes.com", "thehindu.com"]) {
+  for (const source of publishers) {
     const fromSource = r => r.source === source;
     assert.equal(ranked.slice(0, 30).filter(fromSource).length, 1);
     assert.equal(ranked.slice(30, 60).filter(fromSource).length, 1);
