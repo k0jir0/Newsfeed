@@ -10,6 +10,10 @@ import { groupReports } from "./feeds.mjs";
 import { locate, findPlaces } from "./places.mjs";
 import { createPublicReader, parseIndex, refreshInterval } from "./public-reader.mjs";
 import { sources } from "./sources.mjs";
+import { supplementalProviders } from "./providers.mjs";
+
+const rss = items => `<rss><channel><language>en</language>
+  <description>As notícias podem ser reproduzidas desde que citada a fonte.</description>${items}</channel></rss>`;
 
 async function hostedReader(context, hostname = "world-newsfeed.onrender.com") {
   const child = spawn(process.execPath, ["--input-type=module", "--eval", `
@@ -18,12 +22,14 @@ async function hostedReader(context, hostname = "world-newsfeed.onrender.com") {
       url:"https://apnews.com/report", date:new Date().toISOString()}));
     globalThis.fetch = async feed => {
       if (new URL(feed).hostname === "data.gdeltproject.org") return new Response(article);
+      if (new URL(feed).hostname === "agenciabrasil.ebc.com.br") return new Response(${JSON.stringify(rss(""))});
       throw new Error("Unexpected feed");
     };
     await import("./server.mjs");
   `], {
     cwd: import.meta.dirname, windowsHide: true, stdio: ["ignore", "pipe", "inherit"],
-    env: { ...process.env, RENDER: "true", RENDER_EXTERNAL_HOSTNAME: hostname, PORT: "0" }
+    env: { ...process.env, RENDER: "true", RENDER_EXTERNAL_HOSTNAME: hostname, PORT: "0",
+      NEWSAPI_LICENSED_DOMAINS: "", CURRENTS_LICENSED_DOMAINS: "" }
   });
   context.after(() => child.kill());
   const lines = createInterface({ input: child.stdout });
@@ -82,7 +88,7 @@ test("public updates share work, deduplicate across batches and expire old cover
     requests++;
     return [{ source: "bbc.com", title: "Weather update", time: stamp,
       url: stamp < start ? "https://bbc.com/old" : "https://bbc.com/new" }];
-  }, () => now);
+  }, () => now, []);
   await Promise.all([reader.refresh(), reader.refresh()]);
   const initial = requests;
   assert.equal(reader.data().reports.length, 1);
@@ -103,12 +109,101 @@ test("sparse older samples restore publishers without replaying the full week", 
     requests.push(stamp);
     if (stamp > now - day) return null;
     return [{ source: "pbs.org", title: "Earlier report", time: stamp, url: "https://pbs.org/report" }];
-  }, () => now);
+  }, () => now, []);
   await reader.refresh();
   assert.equal(requests.filter(t => t < now - day).length, 48);
   assert.ok(requests.every(t => t > now - 7 * day));
   assert.equal(reader.data().status.find(s => s.domain === "pbs.org").count, 1);
   assert.ok(reader.data().reports[0].time < now - day);
+});
+
+test("attributed RSS and approved APIs fill gaps without duplicating or replacing GDELT", async context => {
+  const now = Date.UTC(2026, 2, 3, 12, 10);
+  const date = new Date(now - 60000).toISOString();
+  const url = "https://agenciabrasil.ebc.com.br/en/example";
+  const providers = supplementalProviders({ NEWSAPI_LICENSED_DOMAINS: "bbc.com", NEWSAPI_KEY: "test-news",
+    CURRENTS_LICENSED_DOMAINS: "cnn.com", CURRENTS_KEY: "test-currents" });
+  context.mock.method(globalThis, "fetch", async (input, { headers }) => {
+    const request = new URL(input);
+    if (request.hostname === "agenciabrasil.ebc.com.br") {
+      return new Response(rss(`<item><title>Other title</title><link>${url}?utm_source=rss#here</link><pubDate>${date}</pubDate></item>
+        <item><title>Rain &amp; snow in Toronto</title><link>${url}2</link><pubDate>${date}</pubDate><description>private body</description></item>`));
+    }
+    if (request.hostname === "newsapi.org") {
+      assert.equal(headers["X-Api-Key"], "test-news");
+      assert.equal(request.searchParams.get("domains"), "bbc.com");
+      return Response.json({ status: "ok", articles: [
+        { title: "London", url: "https://bbc.com/a", publishedAt: date, content: "private body" },
+        { title: "Unapproved", url: "https://apnews.com/a", publishedAt: date }
+      ] });
+    }
+    assert.equal(headers.Authorization, "Bearer test-currents");
+    assert.equal(request.searchParams.get("domain"), "cnn.com");
+    return Response.json({ status: "ok", news: [{ title: "Toronto", url: "https://cnn.com/a", published: date }] });
+  });
+  const reader = createPublicReader(async () => parseIndex(JSON.stringify({ title: "Primary", url, date, lang: "en" })),
+    () => now, providers);
+  await reader.refresh();
+  const snapshot = reader.data();
+  assert.deepEqual(snapshot.reports.map(r => r.provider).sort(), ["Currents", "GDELT", "NewsAPI", "RSS"]);
+  assert.equal(snapshot.reports.find(r => r.url === url).title, "Primary");
+  assert.equal(snapshot.reports.find(r => r.provider === "RSS").title, "Rain & snow in Toronto");
+  assert.doesNotMatch(JSON.stringify(snapshot), /private body|test-news|test-currents|Unapproved/);
+});
+
+test("publisher health isolates failures, tracks retrieval rather than checks, and recovers", async context => {
+  let now = Date.UTC(2026, 2, 3);
+  const first = now;
+  const provider = { name: "RSS", domain: "bbc.com", read: async () => [
+    { title: "London", url: "https://bbc.com/one", date: new Date(first - 60000).toISOString() }
+  ] };
+  const reader = createPublicReader(async () => [], () => now, [provider]);
+  const site = domain => reader.data().status.find(s => s.domain === domain);
+  const initial = reader.refresh();
+  assert.equal(site("bbc.com").health, "fetching");
+  await initial;
+  assert.equal(site("bbc.com").health, "active");
+  assert.equal(site("bbc.com").lastRetrieved, first);
+  assert.equal(site("cnn.com").health, "noCoverage");
+  assert.equal(site("cnn.com").lastRetrieved, null);
+  now += 8 * 86400000;
+  await reader.refresh();
+  assert.equal(site("bbc.com").health, "noCoverage");
+  assert.equal(site("bbc.com").lastRetrieved, first);
+  assert.equal(site("bbc.com").checked, now);
+  const log = context.mock.method(console, "error", () => {});
+  let xml = "<rss><channel><language>en</language></channel></rss>";
+  context.mock.method(globalThis, "fetch", async () => new Response(xml));
+  const mixed = createPublicReader(async () => [], () => now, supplementalProviders({}));
+  await mixed.refresh();
+  const brasil = () => mixed.data().status.find(s => s.domain === "agenciabrasil.ebc.com.br");
+  assert.equal(brasil().health, "unavailable");
+  assert.equal(log.mock.callCount(), 1);
+  assert.equal(mixed.data().status[0].health, "noCoverage");
+  now += refreshInterval;
+  xml = rss("");
+  await mixed.refresh();
+  assert.equal(brasil().health, "noCoverage");
+});
+
+test("a GDELT outage leaves direct coverage active and retries only the index", async context => {
+  let now = Date.UTC(2026, 2, 3);
+  const read = context.mock.fn(async () => [{ title: "New report", url: "https://bbc.com/a", date: new Date(now).toISOString() }]);
+  const reader = createPublicReader(async () => null, () => now, [{ name: "RSS", domain: "bbc.com", read }]);
+  await reader.refresh();
+  const first = reader.data();
+  assert.equal(first.status.find(s => s.domain === "bbc.com").health, "active");
+  assert.equal(first.status.find(s => s.domain === "cnn.com").health, "unavailable");
+  now = first.nextCheck;
+  await reader.refresh();
+  assert.equal(read.mock.callCount(), 1);
+  assert.equal(reader.data().reports.length, 1);
+});
+
+test("licensed providers require explicit publisher scope and credentials", () => {
+  assert.deepEqual(supplementalProviders({ NEWSAPI_KEY: "unused" }).map(p => p.name), ["RSS"]);
+  assert.throws(() => supplementalProviders({ NEWSAPI_LICENSED_DOMAINS: "bbc.com" }), /NEWSAPI_KEY/);
+  assert.throws(() => supplementalProviders({ CURRENTS_LICENSED_DOMAINS: "*", CURRENTS_KEY: "unused" }), /Invalid/);
 });
 
 test("external translation offers only untranslated displayed titles within request limits", () => {

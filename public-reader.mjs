@@ -3,6 +3,7 @@ import { decode } from "html-entities";
 import { articleURL, groupReports } from "./feeds.mjs";
 import { locate } from "./places.mjs";
 import { sources } from "./sources.mjs";
+import { supplementalProviders } from "./providers.mjs";
 
 const minute = 60000;
 const quarter = 15 * minute;
@@ -19,20 +20,28 @@ function publisher(host) {
   }
 }
 
+function metadata(item, provider, domain) {
+  if (typeof item.title !== "string" || typeof item.url !== "string" || typeof item.date !== "string") return;
+  const url = articleURL(item.url);
+  if (!url) return;
+  const source = publisher(url.hostname);
+  if (!source || (domain && source !== domain)) return;
+  const title = decode(item.title).replace(/\s+/g, " ").trim();
+  const time = Date.parse(item.date);
+  if (!title || !Number.isFinite(time)) return;
+  const report = { title, url: url.href, source, time, place: locate(title), provider };
+  if (domain && typeof item.author === "string") report.author = item.author;
+  return report;
+}
+
 export function parseIndex(content) {
   const reports = [];
   for (const line of content.split("\n")) {
     if (!line.trim()) continue;
     const item = JSON.parse(line);
-    if (item.lang !== "en" || typeof item.title !== "string" || typeof item.url !== "string") continue;
-    const url = articleURL(item.url);
-    if (!url) continue;
-    const source = publisher(url.hostname);
-    if (!source) continue;
-    const title = decode(item.title).replace(/\s+/g, " ").trim();
-    const time = Date.parse(item.date);
-    if (!title || !Number.isFinite(time)) continue;
-    reports.push({ title, url: url.href, source, time, place: locate(title) });
+    if (item.lang !== "en") continue;
+    const report = metadata(item, "GDELT");
+    if (report) reports.push(report);
   }
   return reports;
 }
@@ -60,8 +69,12 @@ async function readIndex(stamp) {
   return parseIndex(content.toString("utf8"));
 }
 
-export function createPublicReader(read = readIndex, now = Date.now) {
+export function createPublicReader(read = readIndex, now = Date.now, providers = supplementalProviders()) {
   const batches = new Map();
+  const supplements = providers.map(provider => ({ ...provider, rows: [], checked: null, error: null }));
+  const lastRetrieved = new Map();
+  let indexAvailable = false;
+  let started = null;
   let nextCheck = 0;
   let checked = null;
   let running = false;
@@ -73,6 +86,7 @@ export function createPublicReader(read = readIndex, now = Date.now) {
   async function refresh() {
     if (running || now() < nextCheck) return;
     running = true;
+    started = now();
     error = null;
     revision++;
     // Read the two main publication minutes per quarter, newest first.
@@ -90,7 +104,9 @@ export function createPublicReader(read = readIndex, now = Date.now) {
     for (const stamp of batches.keys()) if (!wanted.has(stamp)) batches.delete(stamp);
     const queue = [...wanted].filter(stamp =>
       !batches.has(stamp) || (stamp > end - 2 * quarter && !batches.get(stamp)));
-    progress = { done: 0, total: queue.length };
+    // A GDELT retry must not consume extra licensed API requests.
+    const extra = supplements.filter(p => p.checked === null || started - p.checked >= refreshInterval);
+    progress = { done: 0, total: queue.length + extra.length };
     let failures = 0;
     let received = 0;
     async function worker() {
@@ -99,7 +115,13 @@ export function createPublicReader(read = readIndex, now = Date.now) {
         try {
           const rows = await read(stamp);
           batches.set(stamp, rows);
-          if (rows) received++;
+          if (rows) {
+            received++;
+            const retrieved = now();
+            for (const row of rows) {
+              if (row.time > retrieved - 7 * day && row.time <= retrieved) lastRetrieved.set(row.source, retrieved);
+            }
+          }
         } catch (cause) {
           failures++;
           error = cause.message;
@@ -109,9 +131,32 @@ export function createPublicReader(read = readIndex, now = Date.now) {
         revision++;
       }
     }
-    await Promise.all(Array.from({ length: 4 }, worker));
-    if (received) checked = now();
-    else if (!error) error = "GDELT: no current index";
+    async function supplementWorker() {
+      while (extra.length) {
+        const provider = extra.shift();
+        try {
+          const items = await provider.read();
+          const retrieved = now();
+          const valid = items.map(item => metadata(item, provider.name, provider.domain)).filter(Boolean);
+          if (items.length && !valid.length) throw new Error("No valid publisher metadata");
+          provider.rows = valid.filter(row => row.time <= retrieved && row.time > retrieved - 7 * day);
+          if (provider.rows.length) lastRetrieved.set(provider.domain, retrieved);
+          provider.error = null;
+        } catch (cause) {
+          provider.rows = [];
+          provider.error = provider.name;
+          console.error(provider.name, provider.domain, "supplement failed", cause.name,
+            cause instanceof SyntaxError ? "Invalid JSON" : cause.message);
+        }
+        provider.checked = now();
+        progress.done++;
+        revision++;
+      }
+    }
+    await Promise.all([...Array.from({ length: 4 }, worker), ...Array.from({ length: 2 }, supplementWorker)]);
+    checked = now();
+    indexAvailable = received > 0;
+    if (!received && !error) error = "GDELT: no current index";
     running = false;
     nextCheck = now() + (error ? 5 * minute : refreshInterval);
     revision++;
@@ -120,17 +165,40 @@ export function createPublicReader(read = readIndex, now = Date.now) {
   function data() {
     if (snapshot?.revision === revision) return snapshot;
     const unique = new Map();
+    const current = now();
+    const cutoff = current - 7 * day;
+    const indexed = new Set();
     for (const rows of batches.values()) {
       for (const report of rows ?? []) {
-        const prior = unique.get(report.url);
-        if (!prior || report.time > prior.time) unique.set(report.url, report);
+        if (report.time <= cutoff || report.time > current) continue;
+        indexed.add(report.source);
+        const key = report.url.split("#", 1)[0];
+        const prior = unique.get(key);
+        if (!prior || report.time > prior.time) unique.set(key, report);
+      }
+    }
+    for (const provider of supplements) {
+      for (const report of provider.rows) {
+        const key = report.url.split("#", 1)[0];
+        if (report.time > cutoff && !unique.has(key)) unique.set(key, report);
       }
     }
     const counts = new Map();
     for (const { source } of unique.values()) counts.set(source, (counts.get(source) ?? 0) + 1);
-    const status = sources.map(source => ({
-      ...source, count: counts.get(source.domain) ?? 0, checked, pending: running, error: error && !unique.size ? error : null
-    }));
+    const status = sources.map(source => {
+      const domain = source.domain;
+      const count = counts.get(domain) ?? 0;
+      const direct = supplements.filter(p => p.domain === domain);
+      const retrieved = lastRetrieved.get(domain) ?? null;
+      const pending = (running || checked === null) && (retrieved === null || retrieved < started);
+      const active = count && (running || (indexAvailable && indexed.has(domain)) ||
+        direct.some(p => p.rows.some(row => row.time > cutoff)));
+      const failure = direct.find(p => p.error)?.error ?? (!indexAvailable && !direct.length ? error : null);
+      const health = pending ? "fetching" : active ? "active" : failure ? "unavailable" : "noCoverage";
+      return { ...source, count, checked, pending, health, lastRetrieved: retrieved,
+        providers: [{ name: "GDELT", checked, error }, ...direct.map(({ name, checked, error }) => ({ name, checked, error }))],
+        error: health === "unavailable" ? failure : null };
+    });
     snapshot = { status, running, nextCheck, revision, progress: { ...progress }, error,
       credit: "GDELT Project · https://www.gdeltproject.org/",
       reports: groupReports([...unique.values()]) };

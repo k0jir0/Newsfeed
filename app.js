@@ -93,6 +93,13 @@ function publisherOf(report) {
   return sources.get(report.source).name;
 }
 
+function credit(line, report) {
+  if (report.author) line.append(element("bdi", report.author));
+  if (report.provider === "Currents") line.append(link("Powered by Currents News API", "https://currentsapi.services/"));
+  if (report.provider === "NewsAPI") line.append(link("NewsAPI", "https://newsapi.org/"));
+  if (report.provider === "RSS") line.append(element("small", "RSS"));
+}
+
 function choose(entries) {
   selected = new Set(entries.map(e => keyOf(e.place)));
   kind = "all";
@@ -126,6 +133,7 @@ function reportCard(report) {
     time.title = new Date(report.time).toLocaleString(language);
   }
   line.append(name, time);
+  credit(line, report);
   if (source.error) line.append(element("small", t.cached, "warn"));
   const heading = element("h3");
   const headline = link(report.title, report.url);
@@ -155,6 +163,9 @@ function reportCard(report) {
       const title = element("span", item.title);
       relatedLink.append(element("bdi", publisherOf(item)), " — ", title);
       details.append(relatedLink);
+      const attribution = element("div", undefined, "byline");
+      credit(attribution, item);
+      if (attribution.childElementCount) details.append(attribution);
       attachTranslation(title, details, item.title);
     }
     row.append(details);
@@ -169,10 +180,10 @@ function showArticles(start = 0) {
   for (const item of page) $("articles").append(reportCard(item));
   $("more").hidden = visible.length <= limit;
   if (!visible.length) {
-    const empty = data.running ? `${t.checking}…` :
-      !data.reports.length ? `${t.sources}: ${t.unavailable}` : t.empty;
-    const message = element("p", empty, "empty");
     const source = sources.get($("publisher").value);
+    const empty = data.running ? `${t.fetching}…` : source && !source.count ? t[source.health] :
+      !data.reports.length ? (data.status.every(s => s.error) ? t.unavailable : t.noCoverage) : t.empty;
+    const message = element("p", empty, "empty");
     if (source) message.append(" · ", link(source.name, `https://${source.domain}`));
     $("articles").append(message);
   }
@@ -204,8 +215,9 @@ function clearFilters() {
 
 function directory() {
   const matching = data.status.filter(s => `${s.name} ${s.domain}`.toLowerCase().includes(query));
-  const failed = data.status.filter(s => s.error || (!s.pending && !s.count));
-  $("sourceStats").textContent = `${metric(t.sources, matching.length)}/${count(data.status.length)} · ${metric(t.unavailable, failed.length)}`;
+  const totals = ["active", "noCoverage", "unavailable", "fetching"].map(health =>
+    metric(t[health], matching.filter(site => site.health === health).length));
+  $("sourceStats").textContent = `${metric(t.sources, matching.length)}/${count(data.status.length)} · ${totals.join(" · ")}`;
   $("sites").replaceChildren();
   for (const site of matching) {
     const row = element("article");
@@ -215,15 +227,19 @@ function directory() {
       changeView("map");
       window.scrollTo(0, 0);
     });
-    const info = site.error ? `${t.error}: ${site.error}${site.count ? ` · ${metric(t.cached, site.count)}` : ""}` :
-      site.pending && !site.count ? `${t.checking}…` : metric(t.reports, site.count);
-    const status = element("small", info, site.error || (!site.count && !site.pending) ? "warn" : "ok");
+    const info = site.count ? ` · ${metric(site.error ? t.cached : t.reports, site.count)}` : "";
+    const status = element("small", t[site.health] + info, site.error ? "warn" : site.health === "active" ? "ok" : "");
     if (site.checked) status.title = `${t.checked}: ${new Date(site.checked).toLocaleString(language)}`;
     const links = element("div");
     links.append(link(site.domain, `https://${site.domain}`));
-    links.append(link("GDELT Project", "https://www.gdeltproject.org/"));
+    for (const provider of site.providers) {
+      const label = provider.error ? `${provider.name}: ${t.error}` : provider.name;
+      links.append(element("span", label, provider.error ? "warn" : ""));
+    }
     const category = site.benchmark ? `${t.top} ${count(50)}` : t.international;
-    row.append(element("small", category), button, status, links);
+    row.append(element("small", category), button, status);
+    if (site.lastRetrieved) row.append(element("div", `${t.retrieved}: ${new Date(site.lastRetrieved).toLocaleString(language)}`));
+    row.append(links);
     $("sites").append(row);
   }
 }
@@ -373,7 +389,7 @@ $("lookup").oninput = async () => {
 
 function updateStatus() {
   const failed = data.status.filter(s => s.error).length;
-  const loaded = data.status.filter(s => s.count && !s.error).length;
+  const loaded = data.status.filter(s => s.health === "active" || (s.pending && s.count)).length;
   $("sourceNote").hidden = !sources.size;
   $("siteCount").textContent = count(sources.size);
   $("health").textContent = `${metric(t.sources, loaded)}/${count(sources.size)}${failed ? ` · ${metric(t.error, failed)}` : ""}`;
@@ -383,8 +399,9 @@ function updateStatus() {
   });
   const progress = data.progress ?? { done: 0, total: 0 };
   $("update").textContent = data.running ? `${t.checking} · ${count(progress.done)}/${count(progress.total)}` :
-    loaded ? `${metric(t.sources, loaded)} · ${t.checked} ${stamp} UTC` : `${t.sources}: ${t.unavailable}`;
-  $("update").append(` · GDELT${data.error ? ` · ${t.error}: ${data.error}` : ""}`);
+    loaded ? `${metric(t.sources, loaded)} · ${t.checked} ${stamp} UTC` : failed === sources.size ? t.unavailable : t.noCoverage;
+  const providers = new Set(data.status.flatMap(site => site.providers.map(p => p.name)));
+  if (providers.size) $("update").append(` · ${[...providers].join(" + ")}${data.error ? ` · ${t.error}: ${data.error}` : ""}`);
 }
 
 function display(next) {

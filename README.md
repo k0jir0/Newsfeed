@@ -14,19 +14,43 @@ button beside the language selector to switch. Your choice stays in this browser
    counts represent reports, not distinct events.
 2. **Headlines:** Search for a topic, place, or publisher. Filter by source
    or time, then open related headlines to compare coverage.
-3. **Sources:** Browse the 100-publisher directory, check current report
-   counts, or visit a publisher directly.
+3. **Sources:** Browse the 100-publisher directory, check coverage and the
+   last time the server retrieved an article, or visit a publisher directly.
+   **Fetching** means a check is pending. **Active** means recent coverage
+   is available. **No recent coverage** means a check found no matches.
+   **Unavailable** means a provider failed without usable alternative coverage,
+   not that the publisher's website is down. Retrieval history is in memory
+   and starts over when the service restarts.
 
 ## Coverage and locations
 
 Newsfeed matches English-language headlines and links from the
 [GDELT Project](https://www.gdeltproject.org/) to its publisher directory.
 It samples the past seven days, with the most detail in the last 24 hours.
-Coverage varies and some publishers may have no current matches. Times reflect when GDELT observed
-a report, not necessarily when the publisher released it.
+It supplements GDELT with [Agência Brasil's English RSS](https://agenciabrasil.ebc.com.br/en/rss/ultimasnoticias/feed.xml),
+which permits reproduction with attribution. GDELT observation times take
+precedence over supplemental publication dates for duplicate links.
 
 The map uses place names in headlines. Select **Unplaced** to find reports
 without a clear location. You can correct a report's location in your browser.
+
+### Optional licensed news APIs
+
+Both integrations are off by default. Before enabling either, obtain explicit
+rights from the API and publishers for production display, caching, translation,
+attribution and public delivery of link metadata through `/api/news`.
+For Currents, obtain prior written caching authorization. Free developer keys
+are not evidence of permission. Configure server-only Render environment variables:
+
+| Provider | Secret | Comma-separated approved directory domains |
+| --- | --- | --- |
+| [NewsAPI](https://newsapi.org/terms) | `NEWSAPI_KEY` | `NEWSAPI_LICENSED_DOMAINS` |
+| [Currents](https://currentsapi.services/terms) | `CURRENTS_KEY` | `CURRENTS_LICENSED_DOMAINS` |
+
+Use exact domain names, not URLs or wildcards. A key alone enables nothing.
+Each enabled provider makes one search per approved domain per refresh
+(normally every 30 minutes while in use). Check quotas before enabling.
+Remove the domain and restart to withdraw permission and clear cached data.
 
 ## Languages and translation
 

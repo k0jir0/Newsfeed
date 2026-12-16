@@ -12,8 +12,24 @@ const sections = [
 // Keep the other translations available for future editions, not in the reader's menu or APIs.
 const activeLocales = new Set(["en", "zh-Hans", "hi", "es", "ar", "fr", "bn", "pt", "id", "ur", "ru", "de"]);
 export const catalogs = new Map();
+const healthLabels = {
+  en: "Active|No recent coverage|Fetching|Last article retrieved",
+  "zh-Hans": "活跃|近期无报道|正在获取|上次获取报道",
+  hi: "सक्रिय|हाल की कोई खबर नहीं|प्राप्त कर रहे हैं|अंतिम खबर प्राप्त हुई",
+  es: "Activo|Sin cobertura reciente|Obteniendo noticias|Última noticia obtenida",
+  ar: "نشط|لا توجد تغطية حديثة|جارٍ الجلب|آخر جلب لمقال",
+  fr: "Actif|Aucune couverture récente|Récupération en cours|Dernier article récupéré",
+  bn: "সক্রিয়|সাম্প্রতিক খবর নেই|সংগ্রহ চলছে|শেষ খবর সংগ্রহ",
+  pt: "Ativo|Sem cobertura recente|Buscando|Última notícia obtida",
+  id: "Aktif|Tidak ada liputan terbaru|Mengambil berita|Artikel terakhir diambil",
+  ur: "فعال|کوئی حالیہ خبر نہیں|حاصل کیا جا رہا ہے|آخری خبر حاصل ہوئی",
+  ru: "Активен|Нет свежих публикаций|Загрузка|Последняя статья получена",
+  de: "Aktiv|Keine aktuellen Berichte|Wird abgerufen|Letzter Artikel abgerufen"
+};
+sections.push(["active", "noCoverage", "fetching", "retrieved"]);
 function add(code, ...rows) {
   if (!activeLocales.has(code)) return;
+  rows.push(healthLabels[code]);
   const messages = {};
   sections.forEach((keys, index) => {
     const values = rows[index].split("|");

@@ -11,7 +11,7 @@ Perform any research necessary, citing research papers within this document, exp
 
 Abstract
 --------
-Newsfeed matches coverage indexed by the GDELT Project [39-41] to
+Newsfeed matches coverage from GDELT [39-41] and approved supplements to
 a directory of 100 English-language news sites starting with the Associated
 Press. The directory includes all 50
 brands in a dated global visits ranking and 50 additional outlets. The reader
@@ -164,7 +164,17 @@ completed batches, expires old batches, and reports partial request errors.
 GDELT does not create a file for every minute. It may miss entire outlets
 or publish late. Zero matches does not mean the publisher has no news.
 The Sources count is the directory size, not a claim of 100 active feeds.
-Newsfeed does not republish publisher feeds. Access to an RSS or Atom
+GDELT is primary. Supplemental publication dates are limited to seven days.
+Matching article URLs ignore tracking parameters and fragments; a GDELT
+match wins. Only headline, attribution, date and link metadata are used.
+Agência Brasil's English RSS permits reuse with source credit:
+https://agenciabrasil.ebc.com.br/en/rss/ultimasnoticias/feed.xml
+NewsAPI (https://newsapi.org/terms) and Currents (https://currentsapi.services/terms)
+are optional and require explicit licensing for each enabled publisher.
+The directory distinguishes pending checks, active coverage, successful
+checks without recent matches and failed coverage. Last retrieval is a
+server observation, not publication time, and resets on restart.
+Access to an RSS or Atom
 endpoint [4,7,8] does not grant redistribution rights. Google News RSS
 is restricted to personal use [5]; AP offers a separate licensed API [6].
 
