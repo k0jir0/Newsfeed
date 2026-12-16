@@ -1,6 +1,5 @@
 const preferences = new Map([
   ["en", {
-    label: "Prioritizing US, Canadian and UK news",
     countries: new Set(["US", "CA", "GB"]),
     publishers: new Set([
       "apnews.com", "nytimes.com", "cnn.com", "finance.yahoo.com", "foxnews.com", "people.com",
