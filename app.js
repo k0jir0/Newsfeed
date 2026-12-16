@@ -182,7 +182,7 @@ function showArticles(start = 0) {
   $("more").hidden = visible.length <= limit;
   if (!visible.length) {
     const source = sources.get($("publisher").value);
-    const empty = data.running ? `${t.fetching}…` : source && !source.count ? t[source.health] :
+    const empty = data.running ? `${t.fetching}…` :
       !data.reports.length ? (data.status.every(s => s.error) ? t.unavailable : t.noCoverage) : t.empty;
     const message = element("p", empty, "empty");
     if (source) message.append(" · ", link(source.name, `https://${source.domain}`));
@@ -215,11 +215,15 @@ function clearFilters() {
 }
 
 function directory() {
-  const matching = data.status.filter(s => `${s.name} ${s.domain}`.toLowerCase().includes(query));
-  const totals = ["active", "noCoverage", "unavailable", "fetching"].map(health =>
-    metric(t[health], matching.filter(site => site.health === health).length));
-  $("sourceStats").textContent = `${metric(t.sources, matching.length)}/${count(data.status.length)} · ${totals.join(" · ")}`;
+  const matching = [...sources.values()].filter(s => `${s.name} ${s.domain}`.toLowerCase().includes(query));
+  $("sourceStats").textContent = query ? `${metric(t.sources, matching.length)}/${count(sources.size)}` :
+    metric(t.sources, sources.size);
   $("sites").replaceChildren();
+  if (!matching.length) {
+    const message = data.running ? t.fetching : sources.size ? t.empty :
+      data.status.every(s => s.error) ? t.unavailable : t.noCoverage;
+    $("sites").append(element("p", message, "empty"));
+  }
   for (const site of matching) {
     const row = element("article");
     const button = action(site.name, () => {
@@ -228,8 +232,8 @@ function directory() {
       changeView("map");
       window.scrollTo(0, 0);
     });
-    const info = site.count ? ` · ${metric(site.error ? t.cached : t.reports, site.count)}` : "";
-    const status = element("small", t[site.health] + info, site.error ? "warn" : site.health === "active" ? "ok" : "");
+    const info = `${t[site.health]} · ${metric(site.error ? t.cached : t.reports, site.count)}`;
+    const status = element("small", info, site.error ? "warn" : site.health === "active" ? "ok" : "");
     if (site.checked) status.title = `${t.checked}: ${new Date(site.checked).toLocaleString(language)}`;
     const links = element("div");
     links.append(link(site.domain, `https://${site.domain}`));
@@ -391,28 +395,32 @@ $("lookup").oninput = async () => {
 };
 
 function updateStatus() {
-  const failed = data.status.filter(s => s.error).length;
-  const loaded = data.status.filter(s => s.health === "active" || (s.pending && s.count)).length;
-  $("sourceNote").hidden = !sources.size;
+  const failed = [...sources.values()].filter(s => s.error).length;
   $("siteCount").textContent = count(sources.size);
-  $("health").textContent = `${metric(t.sources, loaded)}/${count(sources.size)}${failed ? ` · ${metric(t.error, failed)}` : ""}`;
-  $("signal").className = data.running ? "checking" : loaded ? "ready" : "";
+  $("health").textContent = `${metric(t.sources, sources.size)}${failed ? ` · ${metric(t.error, failed)}` : ""}`;
+  $("signal").className = data.running ? "checking" : sources.size > failed ? "ready" : "";
   const stamp = new Date(Math.max(...data.status.map(s => s.checked))).toLocaleTimeString(language, {
     hour: "2-digit", minute: "2-digit", timeZone: "UTC"
   });
   const progress = data.progress ?? { done: 0, total: 0 };
   $("update").textContent = data.running ? `${t.checking} · ${count(progress.done)}/${count(progress.total)}` :
-    loaded ? `${metric(t.sources, loaded)} · ${t.checked} ${stamp} UTC` : failed === sources.size ? t.unavailable : t.noCoverage;
+    sources.size ? `${metric(t.sources, sources.size)} · ${t.checked} ${stamp} UTC` :
+      data.status.every(s => s.error) ? t.unavailable : t.noCoverage;
   const providers = new Set(data.status.flatMap(site => site.providers.map(p => p.name)));
   if (providers.size) $("update").append(` · ${[...providers].join(" + ")}${data.error ? ` · ${t.error}: ${data.error}` : ""}`);
 }
 
 function display(next) {
-  if (!sources.size) {
-    for (const s of next.status) $("publisher").add(new Option(s.name, s.domain));
-  }
   data = next;
-  sources = new Map(data.status.map(s => [s.domain, s]));
+  const available = data.status.filter(s => s.count > 0);
+  const publisher = $("publisher");
+  if (available.length !== sources.size || available.some(s => !sources.has(s.domain))) {
+    const selectedDomain = publisher.value;
+    publisher.length = 1;
+    for (const s of available) publisher.add(new Option(s.name, s.domain));
+    publisher.value = available.some(s => s.domain === selectedDomain) ? selectedDomain : "";
+  }
+  sources = new Map(available.map(s => [s.domain, s]));
   groups = new Map();
   for (const report of data.reports) {
     if (!groups.has(report.group)) groups.set(report.group, []);

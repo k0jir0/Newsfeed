@@ -14,8 +14,10 @@ button beside the language selector to switch. Your choice stays in this browser
    counts represent reports, not distinct events.
 2. **Headlines:** Search for a topic, place, or publisher. Filter by source
    or time, then open related headlines to compare coverage.
-3. **Sources:** Browse the 100-publisher directory, check coverage and the
+3. **Sources:** Browse publishers with at least one report, check coverage and the
    last time the server retrieved an article, or visit a publisher directly.
+   The directory and publisher filter automatically include a publisher again
+   when coverage returns.
    **Fetching** means a check is pending. **Active** means recent coverage
    is available. **No recent coverage** means a check found no matches.
    **Unavailable** means a provider failed without usable alternative coverage,

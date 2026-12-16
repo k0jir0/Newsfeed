@@ -64,7 +64,7 @@ of earlier prototypes are not measurements of the current site.
               the automatic match. Changes are keyed by article URL in this
               browser's local storage; they are not sent to a map provider.
   Sources     Check current report counts or select a source name to
-              see its reports. Publisher links work even at zero matches.
+              see its reports. Only publishers with reports are listed.
 
 2. What counts as a top site?
 -----------------------------
@@ -168,7 +168,8 @@ after five minutes on error. It reads four files at a time, reuses
 completed batches, expires old batches, and reports partial request errors.
 GDELT does not create a file for every minute. It may miss entire outlets
 or publish late. Zero matches does not mean the publisher has no news.
-The Sources count is the directory size, not a claim of 100 active feeds.
+The Sources count and publisher filter include only publishers with reports.
+All 100 publishers remain eligible for future coverage.
 GDELT is primary. Supplemental publication dates are limited to seven days.
 Matching article URLs ignore tracking parameters and fragments; a GDELT
 match wins. Only headline, attribution, date and link metadata are used.

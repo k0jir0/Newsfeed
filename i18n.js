@@ -50,10 +50,6 @@ export function localize() {
   for (const option of document.querySelectorAll("#period option")) {
     option.textContent = Number(option.value) ? duration(Number(option.value)) : t.allDates;
   }
-  const month = supplemental.has(language) ? "numeric" : "long";
-  const benchmark = new Intl.DateTimeFormat(language, { month, year: "numeric" }).format(new Date(2026, 10, 1));
-  document.querySelector("#sourceNote").textContent =
-    `Associated Press · ${t.top} ${count(50)} (${benchmark}) + ${metric(t.international, 50)}`;
 }
 
 export async function setupLanguages(select, onChange) {
